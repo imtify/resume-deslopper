@@ -6,7 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat)](./LICENSE)
 [![GitHub Stars](https://img.shields.io/github/stars/imtify/resume-deslopper?style=flat)](https://github.com/imtify/resume-deslopper/stargazers)
 
-An open Agent Skill and zero-dependency Python linter that removes both **AI content slop** and **templated AI formatting** from software engineering resumes.
+An open Agent Skill and zero-dependency Python linter that removes both **AI content slop** and **templated AI formatting** from software engineering resumes—while guarding against common PDF/DOCX extraction, hyperlink, and export failures.
 
 ---
 
@@ -19,7 +19,7 @@ Recruiters and engineering managers spot AI-generated resumes not just by buzzwo
 - Banned AI clichés (`spearheaded`, `orchestrated`, `leveraged`, `robust`, `seamless`, `granular`, etc.)
 - Trailing gerund clauses (`, ensuring...`, `, enabling...`, `, driving...`)
 - Abstract Rule-of-Three padding (`reliability, scalability, and maintainability`)
-- Passive openers (`Responsible for`, `Worked on`, `Assisted in`) and fabricated metrics
+- Passive openers (`Responsible for`, `Worked on`, `Assisted in`), fabricated metrics, and silent title inflation
 
 **Formatting & Structural Slop**
 
@@ -30,10 +30,22 @@ Recruiters and engineering managers spot AI-generated resumes not just by buzzwo
 
 ---
 
+## Integrity & Edge-Case Safeguards (`SKILL.md` v1.2.0)
+
+Real-world resume workflows fail silently in ways plain text prompts miss. `SKILL.md` adds pre-rewrite and pre-export gates for:
+
+- **Hyperlink & Contact Preservation:** Extracts PDF `/Annots` URI links and AcroForm fields—plus DOCX headers, footers, layout tables, and XML hyperlink relationships—before rewriting. Flags mismatched visible-vs-hidden URLs, line-wrapped links, stale redirects, and leftover placeholders (`example.com`, `username`, `#`).
+- **Fact, Title & Casing Parity:** Verifies contact info, role titles (no silent inflation), dates, degrees, certifications, real metrics, and exact tech/brand casing (`Next.js`, `FastAPI`, `C#`) survive compression. Respects NDA/private projects and caps `[NEEDS METRIC]` flags.
+- **Broken Input Detection:** Catches two-column reading-order scrambling, broken font ligatures (`fi`/`fl`), stray icon glyphs (`\uE000–\uF8FF`, `\uFFFD`), scanned/image-only PDFs, and password-protected files—asking for clean input instead of guessing.
+- **Export-Safe Escaping & ATS Layer Check:** Enforces escaping of LaTeX (`%`, `&`, `_`, `#`, `$`, `~`, `^`) and HTML (`&`, `<`, `>`) special characters, preserves Unicode/non-Latin names, checks PDF page-break overflow, and re-extracts generated PDFs to verify clickable links and unbroken word spacing.
+- **Prompt-Injection & File Safety:** Treats uploaded resume content strictly as untrusted data (ignoring hidden/white-text instructions), strips sensitive PII in `global-remote` mode, and writes revised files to a new filename instead of overwriting the original resume.
+
+---
+
 ## Installation
 
 > [!TIP]
-> **For best results**, use this skill inside a local coding agent (Claude Code, Cursor, OpenCode, or Antigravity IDE) where `scripts/slop_linter.py` runs automatically as a deterministic gatekeeper. Web AI chats work as a manual fallback without automated linting.
+> **For best results**, use this skill inside a local coding agent (Claude Code, Cursor, OpenCode, or Antigravity IDE) where `scripts/slop_linter.py` runs automatically as a deterministic gatekeeper (and local PDF libraries like `pypdf` / `pdfplumber`, if installed, can verify hyperlink annotations). Web AI chats work as a manual fallback without automated linting.
 
 ### Option 1: One-Command Install (Agent Skills CLI)
 
@@ -91,7 +103,7 @@ Upload **only** the Markdown instruction files below to your **Gemini Gem / Skil
 - [`references/regional-norms.md`](./references/regional-norms.md)
 
 > [!NOTE]
-> Web chat platforms block custom skills that include executable scripts. **Exclude the `scripts/` folder** when uploading to web chats. You can still run `python scripts/slop_linter.py` locally afterward to verify your final draft.
+> Web chat platforms block custom skills that include executable scripts. **Exclude the `scripts/` folder** when uploading to web chats. Also, if a web chat cannot read clickable hyperlinks embedded inside your PDF, paste your profile and project URLs alongside the file. You can run `python scripts/slop_linter.py` locally afterward to verify your final draft.
 
 ---
 
@@ -156,7 +168,7 @@ Checked    : 137 words | 9 bullets | 20 errors | 3 warnings
 
 ```text
 resume-deslopper/
-├── SKILL.md                     # Core 3-pass Agent Skill workflow (content + structure)
+├── SKILL.md                     # Core 3-pass Agent Skill workflow (content, structure & integrity gates)
 ├── references/
 │   ├── slop-patterns.md         # Banned vocabulary, linguistic & formatting AI traps
 │   ├── before-after.md          # Role-specific concrete rewrite examples
@@ -173,7 +185,7 @@ resume-deslopper/
 
 ## Contributing
 
-Found a new AI cliché or formatting pattern that slips past the linter? Open an issue or submit a PR updating `references/slop-patterns.md` and `scripts/slop_linter.py`.
+Found a new AI cliché, formatting pattern, or PDF/DOCX extraction edge case that slips past the checks? Open an issue or submit a PR updating `SKILL.md`, `references/slop-patterns.md`, or `scripts/slop_linter.py`.
 
 ## License
 
