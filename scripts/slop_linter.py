@@ -1,23 +1,29 @@
 #!/usr/bin/env python3
 """
-Deterministic AI-Slop & Structure Linter for Engineering Resumes (v1.1.0).
+Deterministic AI-Slop, Structure & Link-Integrity Linter for Engineering Resumes (v1.2.0).
 Zero external dependencies (Python 3.9+ stdlib only).
 
-Checks both linguistic AI slop AND structural/formatting AI tells:
-  - Banned AI buzzwords & inflated verbs
+Checks linguistic AI slop, structural/formatting tells, AND link/encoding integrity:
+  - Banned AI buzzwords & inflated verbs (supports --allow & inline <!-- slop-ignore -->)
   - Trailing gerund clauses (", ensuring...", ", enabling...")
   - Rule-of-Three abstract noun chains
   - Bold lead-in bullet spam ("- **Topic:** ...") outside Skills
   - Passive/weak bullet openers ("Responsible for", "Worked on", ...)
   - Outdated/non-engineering sections (Career Objective, Declaration, References, etc.)
-  - Emoji / decorative icon clutter
+  - Emoji / decorative icon clutter & stray PDF Private-Use-Area glyphs
   - Raw bare URLs (https://...) in visible text
+  - Unlinked anchor labels (GitHub, LinkedIn, Portfolio, Live Demo, ↗ without a link)
+  - Unlinked personal/open-source project entries (warns unless marked Private/NDA)
+  - Leftover template placeholder URLs (example.com, username, #)
   - Skill self-ratings / progress bars (90%, 4/5, stars)
-  - Bullet word caps, bullet density per role, and total word count
+  - Bullet word caps, bullet density per role (resets on ### & bold role headers), total words
+  - Zero-dependency PDF /URI link extraction (--extract-pdf-links)
 
 Usage:
     python scripts/slop_linter.py resume.md
     python scripts/slop_linter.py resume.md --strict --json
+    python scripts/slop_linter.py resume.md --allow deterministic
+    python scripts/slop_linter.py resume.pdf --extract-pdf-links
 """
 
 from __future__ import annotations
@@ -26,6 +32,7 @@ import argparse
 import json
 import re
 import sys
+import zlib
 from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -93,11 +100,48 @@ BOLD_LEADIN_RE = re.compile(
     r"^\s*(?:[-*•])\s+(?:\*\*[^*]{2,45}:\*\*|\*\*[^*]{2,45}\*\*\s*[:\-])\s+"
 )
 
+# Matches bold or linked role/project headers such as "**Software Engineer** | Acme Corp"
+BOLD_ENTRY_HEADER_RE = re.compile(
+    r"^(?:\*\*[^*]{2,220}\*\*|\[[^\]\n]{2,140}\]\([^)\n]+\))"
+    r"(?:\s*[|·•–—-]|\s*\([^)]+\)|\s*$)"
+)
+
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
 BULLET_PREFIX_RE = re.compile(r"^\s*(?:[-*•])\s+(.*)$")
 MD_LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]+\)")
+MD_VALID_LINK_RE = re.compile(
+    r"\[[^\]]+\]\((?:https?://|mailto:|tel:)[^)\s]+\)", re.IGNORECASE
+)
+HTML_COMMENT_RE = re.compile(r"<!--.*?-->")
+SLOP_IGNORE_RE = re.compile(r"<!--\s*slop-ignore\s*-->", re.IGNORECASE)
 MD_STYLE_RE = re.compile(r"[`*_~]+")
 RAW_URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
+SHORT_HANDLE_RE = re.compile(
+    r"\b(?:github\.com|linkedin\.com|gitlab\.com|bitbucket\.org)/\S+", re.IGNORECASE
+)
+
+SECTION_NAMES_RE = re.compile(
+    r"\b(?:summary|profile|experience|work\s+history|employment|projects|"
+    r"personal\s+projects|side\s+projects|open\s+source|"
+    r"education|certifications|skills|technologies|tech\s+stack|core\s+stack)\b",
+    re.IGNORECASE,
+)
+
+PROJECTS_SECTION_RE = re.compile(
+    r"\b(?:projects|personal\s+projects|side\s+projects|selected\s+projects|"
+    r"open\s+source|portfolio)\b",
+    re.IGNORECASE,
+)
+
+EXPERIENCE_SECTION_RE = re.compile(
+    r"\b(?:experience|employment|work\s+history)\b",
+    re.IGNORECASE,
+)
+
+PRIVATE_PROJECT_RE = re.compile(
+    r"\b(?:private|internal|nda|proprietary|closed[- ]source|confidential|client[- ]owned)\b",
+    re.IGNORECASE,
+)
 
 OUTDATED_SECTION_RE = re.compile(
     r"^(?:career\s+objective|objective|references|declaration|"
@@ -118,7 +162,8 @@ OUTDATED_LINE_RE = re.compile(
 )
 
 SKILLS_SECTION_RE = re.compile(
-    r"\b(?:skills|technologies|tech\s+stack|tools|competencies|languages)\b",
+    r"\b(?:skills|technologies|tech\s+stack|core\s+stack|tools|"
+    r"competencies|proficiencies|expertise|languages)\b",
     re.IGNORECASE,
 )
 
@@ -127,8 +172,26 @@ SKILL_RATING_RE = re.compile(
 )
 
 # Common Unicode emoji/pictograph ranges (intentionally allows ↗, •, –, —, ·)
-EMOJI_RE = re.compile(
-    r"[\U0001F300-\U0001FAFF\u2600-\u26FF\u2700-\u27BF]"
+EMOJI_RE = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u26FF\u2700-\u27BF]")
+
+# Private Use Area icon glyphs (FontAwesome/PDF copy artifacts) & replacement char
+STRAY_GLYPH_RE = re.compile(r"[\uE000-\uF8FF\uFFFD]")
+
+# Leftover template placeholder links or empty Markdown links
+PLACEHOLDER_LINK_RE = re.compile(
+    r"(?:\b(?:example\.com|yoursite\.com|yourdomain\.com)\b|"
+    r"(?:github\.com|linkedin\.com/in)/username\b|"
+    r"\bemail@example\.com\b|"
+    r"\]\(\s*#?\s*\))",
+    re.IGNORECASE,
+)
+
+# Link-implying labels that should not sit unlinked in headers, headings, or contact bars
+UNLINKED_KEYWORD_RE = re.compile(
+    r"\b(GitHub|LinkedIn|Portfolio|Website|Live\s+Demo)\b"
+    r"(?!\.(?:com|io|dev|org|net)\b)"
+    r"(?!\s+(?:Actions|Pages|Copilot|Enterprise|CLI|API|Apps|Packages|Workflows|Runners|Repos?)\b)",
+    re.IGNORECASE,
 )
 
 
@@ -143,10 +206,101 @@ class Issue:
 
 
 def strip_markdown(text: str) -> str:
-    """Remove Markdown link targets and inline emphasis for accurate text analysis."""
+    """Remove HTML comments, Markdown link targets, and inline emphasis."""
+    text = HTML_COMMENT_RE.sub("", text)
     text = MD_LINK_RE.sub(r"\1", text)
     text = MD_STYLE_RE.sub("", text)
     return text.strip()
+
+
+def extract_pdf_links(filepath: Path) -> dict:
+    """
+    Extract clickable /URI hyperlinks from a PDF file.
+    Uses pypdf/PyPDF2 when installed; otherwise falls back to pure-stdlib zlib + regex.
+    """
+    links: list[str] = []
+    seen: set[str] = set()
+    method = "stdlib-scan"
+
+    def add_link(raw_uri: str) -> None:
+        uri = raw_uri.strip()
+        if uri and uri not in seen:
+            seen.add(uri)
+            links.append(uri)
+
+    # Prefer pypdf / PyPDF2 if installed in the environment
+    pdf_reader_cls = None
+    for mod_name in ("pypdf", "PyPDF2"):
+        try:
+            mod = __import__(mod_name)
+            pdf_reader_cls = getattr(mod, "PdfReader", None)
+            if pdf_reader_cls is not None:
+                method = mod_name
+                break
+        except Exception:
+            continue
+
+    if pdf_reader_cls is not None:
+        try:
+            reader = pdf_reader_cls(str(filepath))
+            for page in reader.pages:
+                annots = page.get("/Annots") or []
+                if hasattr(annots, "get_object"):
+                    annots = annots.get_object()
+                for ref in annots:
+                    annot = ref.get_object() if hasattr(ref, "get_object") else ref
+                    action = annot.get("/A") if isinstance(annot, dict) else None
+                    if hasattr(action, "get_object"):
+                        action = action.get_object()
+                    if isinstance(action, dict) and "/URI" in action:
+                        uri_val = action["/URI"]
+                        if isinstance(uri_val, bytes):
+                            uri_val = uri_val.decode("utf-8", errors="replace")
+                        add_link(str(uri_val))
+            return {
+                "file": filepath.name,
+                "method": method,
+                "count": len(links),
+                "links": links,
+            }
+        except Exception:
+            method = "stdlib-scan-fallback"
+
+    # Zero-dependency fallback: scan raw PDF bytes + FlateDecode streams for /URI entries
+    raw_bytes = filepath.read_bytes()
+    uri_paren_re = re.compile(rb"/URI\s*\(((?:\\.|[^\\)])+)\)")
+    uri_hex_re = re.compile(rb"/URI\s*<([0-9A-Fa-f\s]+)>")
+    stream_re = re.compile(rb"stream\r?\n(.*?)\r?\nendstream", re.DOTALL)
+
+    def scan_blob(blob: bytes) -> None:
+        for match in uri_paren_re.finditer(blob):
+            unescaped = re.sub(rb"\\([()\\])", r"\1", match.group(1))
+            add_link(unescaped.decode("utf-8", errors="replace"))
+        for match in uri_hex_re.finditer(blob):
+            hex_clean = re.sub(rb"\s+", b"", match.group(1))
+            try:
+                decoded = bytes.fromhex(hex_clean.decode("ascii"))
+                add_link(decoded.decode("utf-8", errors="replace"))
+            except ValueError:
+                continue
+
+    scan_blob(raw_bytes)
+    for stream_match in stream_re.finditer(raw_bytes):
+        chunk = stream_match.group(1)
+        for wbits in (zlib.MAX_WBITS, -zlib.MAX_WBITS):
+            try:
+                decompressed = zlib.decompress(chunk, wbits)
+                scan_blob(decompressed)
+                break
+            except zlib.error:
+                continue
+
+    return {
+        "file": filepath.name,
+        "method": method,
+        "count": len(links),
+        "links": links,
+    }
 
 
 def lint_resume(
@@ -155,6 +309,7 @@ def lint_resume(
     warn_words: int = 20,
     max_bullets_per_role: int = 6,
     max_total_words: int = 750,
+    allowed_words: set[str] | None = None,
 ) -> dict:
     issues: list[Issue] = []
     opening_verbs: Counter[str] = Counter()
@@ -162,13 +317,28 @@ def lint_resume(
     bullet_em_dashes = 0
     total_words = 0
 
+    exempt = {w.strip().lower() for w in (allowed_words or set()) if w.strip()}
+    active_banned = tuple(w for w in BANNED_WORDS if w not in exempt)
+
+    in_header = True
     current_section = ""
     current_entry_title = ""
     current_entry_line = 0
     current_entry_bullets = 0
+    current_entry_is_project_item = False
+    current_entry_has_link = False
+    current_entry_is_private = False
+    current_entry_ignore = False
+    current_entry_unlinked_anchor = False
     bold_leadin_lines: list[int] = []
 
-    def flush_entry_density() -> None:
+    def is_projects_section(section_name: str) -> bool:
+        return bool(
+            PROJECTS_SECTION_RE.search(section_name)
+            and not EXPERIENCE_SECTION_RE.search(section_name)
+        )
+
+    def flush_entry() -> None:
         if current_entry_bullets > max_bullets_per_role:
             issues.append(
                 Issue(
@@ -183,37 +353,86 @@ def lint_resume(
                     excerpt=current_entry_title[:90],
                 )
             )
+        if (
+            current_entry_is_project_item
+            and not current_entry_ignore
+            and not current_entry_has_link
+            and not current_entry_is_private
+            and not current_entry_unlinked_anchor
+        ):
+            issues.append(
+                Issue(
+                    line=current_entry_line,
+                    severity="WARN",
+                    rule="unlinked-project",
+                    message=(
+                        f"Project '{current_entry_title}' has no URL: "
+                        "add a live/repo link or mark as Private/NDA"
+                    ),
+                    points=4,
+                    excerpt=current_entry_title[:90],
+                )
+            )
+
+    def reset_entry(title: str, line_no: int, is_project_item: bool, ignore: bool) -> None:
+        nonlocal current_entry_title, current_entry_line, current_entry_bullets
+        nonlocal current_entry_is_project_item, current_entry_has_link
+        nonlocal current_entry_is_private, current_entry_ignore
+        nonlocal current_entry_unlinked_anchor
+        current_entry_title = title
+        current_entry_line = line_no
+        current_entry_bullets = 0
+        current_entry_is_project_item = is_project_item
+        current_entry_has_link = False
+        current_entry_is_private = False
+        current_entry_ignore = ignore
+        current_entry_unlinked_anchor = False
 
     lines = content.splitlines()
 
     for idx, raw_line in enumerate(lines, start=1):
-        clean_line = strip_markdown(raw_line)
+        ignore_line = bool(SLOP_IGNORE_RE.search(raw_line))
+        raw_no_comment = HTML_COMMENT_RE.sub("", raw_line)
+        clean_line = strip_markdown(raw_no_comment)
         if not clean_line:
             continue
 
-        # Count total visible words (strip leading markdown heading hashes & bullet markers)
+        # Count total visible words
         visible_text = re.sub(r"^(?:#{1,6}|[-*•])\s+", "", clean_line)
         total_words += len(visible_text.split())
 
         # Track section & role/project headings
-        heading_match = HEADING_RE.match(raw_line.strip())
+        heading_match = HEADING_RE.match(raw_no_comment.strip())
+        bullet_match = BULLET_PREFIX_RE.match(raw_no_comment)
+        in_skills = bool(SKILLS_SECTION_RE.search(current_section))
+        in_projects = is_projects_section(current_section)
+        is_bold_entry_header = False
+
         if heading_match:
             level = len(heading_match.group(1))
             heading_text = strip_markdown(heading_match.group(2)).strip()
             heading_plain = EMOJI_RE.sub("", heading_text).strip()
 
-            flush_entry_density()
-            current_entry_bullets = 0
+            flush_entry()
 
-            if level <= 2:
+            if level == 2 or (level == 1 and SECTION_NAMES_RE.search(heading_plain)):
+                in_header = False
                 current_section = heading_plain
-                current_entry_title = heading_plain
-                current_entry_line = idx
+                in_skills = bool(SKILLS_SECTION_RE.search(current_section))
+                in_projects = is_projects_section(current_section)
+                reset_entry(heading_plain, idx, is_project_item=False, ignore=ignore_line)
+            elif level == 1:
+                reset_entry(heading_plain, idx, is_project_item=False, ignore=ignore_line)
             else:
-                current_entry_title = heading_plain
-                current_entry_line = idx
+                in_header = False
+                reset_entry(
+                    heading_plain,
+                    idx,
+                    is_project_item=in_projects,
+                    ignore=ignore_line,
+                )
 
-            if OUTDATED_SECTION_RE.match(heading_plain):
+            if not ignore_line and OUTDATED_SECTION_RE.match(heading_plain):
                 issues.append(
                     Issue(
                         line=idx,
@@ -224,6 +443,35 @@ def lint_resume(
                         excerpt=clean_line[:90],
                     )
                 )
+        elif (
+            not bullet_match
+            and not in_skills
+            and not in_header
+            and BOLD_ENTRY_HEADER_RE.match(raw_no_comment.strip())
+        ):
+            # Reset per-role/project tracking on bold or linked entry headers
+            is_bold_entry_header = True
+            flush_entry()
+            reset_entry(
+                clean_line[:80],
+                idx,
+                is_project_item=in_projects,
+                ignore=ignore_line,
+            )
+
+        # Track whether the active project entry contains a URL or Private/NDA marker
+        if current_entry_is_project_item:
+            if (
+                MD_VALID_LINK_RE.search(raw_no_comment)
+                or SHORT_HANDLE_RE.search(raw_no_comment)
+                or RAW_URL_RE.search(raw_no_comment)
+            ):
+                current_entry_has_link = True
+            if PRIVATE_PROJECT_RE.search(clean_line):
+                current_entry_is_private = True
+
+        if ignore_line:
+            continue
 
         # Check outdated personal/declaration boilerplate lines
         outdated_line = OUTDATED_LINE_RE.search(clean_line)
@@ -239,8 +487,21 @@ def lint_resume(
                 )
             )
 
+        # Check stray Private Use Area / broken PDF icon glyphs
+        if STRAY_GLYPH_RE.search(raw_no_comment):
+            issues.append(
+                Issue(
+                    line=idx,
+                    severity="ERROR",
+                    rule="stray-glyph",
+                    message="Broken icon glyph or replacement character detected (PDF copy artifact)",
+                    points=6,
+                    excerpt=clean_line[:90],
+                )
+            )
+
         # Check emoji / decorative icon clutter
-        if EMOJI_RE.search(raw_line):
+        if EMOJI_RE.search(raw_no_comment):
             issues.append(
                 Issue(
                     line=idx,
@@ -252,6 +513,63 @@ def lint_resume(
                 )
             )
 
+        # Check leftover template placeholder URLs or empty links
+        placeholder = PLACEHOLDER_LINK_RE.search(raw_no_comment)
+        if placeholder:
+            issues.append(
+                Issue(
+                    line=idx,
+                    severity="ERROR",
+                    rule="placeholder-link",
+                    message=f"Template placeholder or empty link detected: '{placeholder.group(0)}'",
+                    points=10,
+                    excerpt=clean_line[:90],
+                )
+            )
+
+        # Check unlinked anchors (dropped hyperlinks from PDF extraction)
+        unlinked_text = MD_VALID_LINK_RE.sub("", raw_no_comment)
+        unlinked_text = SHORT_HANDLE_RE.sub("", unlinked_text)
+        unlinked_text = RAW_URL_RE.sub("", unlinked_text)
+        if "↗" in unlinked_text:
+            if idx == current_entry_line:
+                current_entry_unlinked_anchor = True
+            issues.append(
+                Issue(
+                    line=idx,
+                    severity="ERROR",
+                    rule="unlinked-anchor",
+                    message="External-link arrow '↗' found without a clickable Markdown URL",
+                    points=8,
+                    excerpt=clean_line[:90],
+                )
+            )
+        else:
+            is_link_context = (
+                in_header
+                or bool(heading_match)
+                or is_bold_entry_header
+                or any(sep in clean_line for sep in ("|", "·", "•"))
+            )
+            if is_link_context and not bullet_match:
+                unlinked_kw = UNLINKED_KEYWORD_RE.search(unlinked_text)
+                if unlinked_kw:
+                    if idx == current_entry_line:
+                        current_entry_unlinked_anchor = True
+                    issues.append(
+                        Issue(
+                            line=idx,
+                            severity="ERROR",
+                            rule="unlinked-anchor",
+                            message=(
+                                f"Unlinked anchor label '{unlinked_kw.group(1)}': "
+                                "add a clickable Markdown URL or short handle"
+                            ),
+                            points=8,
+                            excerpt=clean_line[:90],
+                        )
+                    )
+
         # Check raw bare URLs exposed in visible text
         raw_url = RAW_URL_RE.search(clean_line)
         if raw_url:
@@ -260,14 +578,16 @@ def lint_resume(
                     line=idx,
                     severity="WARN",
                     rule="raw-url",
-                    message=f"Raw URL in visible text ('{raw_url.group(0)[:45]}'): use anchor text or short handle",
+                    message=(
+                        f"Raw URL in visible text ('{raw_url.group(0)[:45]}'): "
+                        "use anchor text or short handle"
+                    ),
                     points=4,
                     excerpt=clean_line[:90],
                 )
             )
 
         # Check skill progress bars / self-ratings inside Skills section
-        in_skills = bool(SKILLS_SECTION_RE.search(current_section))
         if in_skills and not heading_match:
             rating = SKILL_RATING_RE.search(clean_line)
             if rating:
@@ -283,7 +603,7 @@ def lint_resume(
                 )
 
         # Check banned AI words across the entire document
-        for word in BANNED_WORDS:
+        for word in active_banned:
             if re.search(rf"\b{re.escape(word)}\b", clean_line, re.IGNORECASE):
                 issues.append(
                     Issue(
@@ -311,7 +631,6 @@ def lint_resume(
             )
 
         # Bullet-specific checks
-        bullet_match = BULLET_PREFIX_RE.match(raw_line)
         if not bullet_match:
             continue
 
@@ -320,7 +639,7 @@ def lint_resume(
             current_entry_bullets += 1
 
         # Bold lead-in bullet formatting check (outside Skills section)
-        has_bold_leadin = bool(not in_skills and BOLD_LEADIN_RE.match(raw_line))
+        has_bold_leadin = bool(not in_skills and BOLD_LEADIN_RE.match(raw_no_comment))
         if has_bold_leadin:
             bold_leadin_lines.append(idx)
 
@@ -396,8 +715,8 @@ def lint_resume(
         if "—" in bullet_text:
             bullet_em_dashes += 1
 
-    # Flush final role/project entry density
-    flush_entry_density()
+    # Flush final role/project entry checks
+    flush_entry()
 
     # Flag bold lead-in colon spam (2+ bullets outside Skills is a classic AI fingerprint)
     if len(bold_leadin_lines) >= 2:
@@ -498,7 +817,7 @@ def lint_resume(
 
 
 def print_human_report(report: dict, filepath: Path) -> None:
-    print(f"\nResume De-Slopper Report — {filepath.name}")
+    print(f"\nResume De-Slopper Report - {filepath.name}")
     print("=" * 60)
     print(f"Slop Score : {report['slop_score']}/100  [{report['verdict']}]")
     print(
@@ -508,7 +827,7 @@ def print_human_report(report: dict, filepath: Path) -> None:
     print("-" * 60)
 
     if not report["issues"]:
-        print("No AI-slop or structural issues detected. Ready to ship.")
+        print("No AI-slop, structural, or link-integrity issues detected. Ready to ship.")
         return
 
     for item in report["issues"]:
@@ -518,11 +837,31 @@ def print_human_report(report: dict, filepath: Path) -> None:
             print(f"        -> {item['excerpt']}")
 
 
+def print_pdf_links_report(result: dict) -> None:
+    print(f"\nPDF Hyperlink Inventory - {result['file']} ({result['method']})")
+    print("=" * 60)
+    print(f"Found {result['count']} clickable URI link(s):")
+    if not result["links"]:
+        print(
+            "  (none found - if the PDF has visible links, install 'pypdf' "
+            "or ask the user to paste URLs)"
+        )
+        return
+    for i, uri in enumerate(result["links"], start=1):
+        print(f"  {i}. {uri}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Lint a Markdown or text resume for AI-slop and structural formatting issues."
+        description="Lint a Markdown/text resume for AI-slop, structure, and link integrity, "
+        "or extract clickable /URI links from a PDF."
     )
-    parser.add_argument("file", type=Path, help="Path to resume (.md or .txt)")
+    parser.add_argument("file", type=Path, help="Path to resume (.md, .txt, or .pdf)")
+    parser.add_argument(
+        "--extract-pdf-links",
+        action="store_true",
+        help="Extract clickable /URI hyperlinks from a PDF file instead of linting text",
+    )
     parser.add_argument(
         "--max-words", type=int, default=24, help="Hard word cap per bullet (default: 24)"
     )
@@ -539,6 +878,12 @@ def main() -> int:
         help="Target max total word count before warning (default: 750; use 1100 for 2-page)",
     )
     parser.add_argument(
+        "--allow",
+        type=str,
+        default="",
+        help="Comma-separated words to exempt from the banned list (e.g. deterministic,robust)",
+    )
+    parser.add_argument(
         "--strict",
         action="store_true",
         help="Exit with code 1 if any ERROR is found",
@@ -552,12 +897,22 @@ def main() -> int:
         print(f"Error: File not found: {args.file}", file=sys.stderr)
         return 2
 
+    if args.extract_pdf_links or args.file.suffix.lower() == ".pdf":
+        pdf_result = extract_pdf_links(args.file)
+        if args.json:
+            print(json.dumps(pdf_result, indent=2))
+        else:
+            print_pdf_links_report(pdf_result)
+        return 0
+
     content = args.file.read_text(encoding="utf-8")
+    allowed = {w.strip().lower() for w in args.allow.split(",") if w.strip()}
     report = lint_resume(
         content,
         max_words=args.max_words,
         max_bullets_per_role=args.max_bullets_per_role,
         max_total_words=args.max_total_words,
+        allowed_words=allowed,
     )
 
     if args.json:

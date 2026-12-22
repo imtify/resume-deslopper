@@ -60,11 +60,25 @@ Read `references/regional-norms.md` and infer or ask for the target market befor
 ### Pass 1: Extraction, Link & Fact Inventory, and Structural Audit
 
 1. **Multi-Layer Input Extraction:**
-   - **PDFs:** Plain text extraction drops clickable hyperlinks. Extract URI annotations
-     (`/Annots` -> `/URI`) and AcroForm field values separately when Python tools such as
-     `pypdf` or `pdfplumber` are available. If running in an environment that cannot read
-     PDF link annotations, **do not silently generate a linkless PDF**—ask the user to
-     confirm or paste their profile/project URLs first.
+   - **PDFs:** Plain text extraction drops clickable hyperlinks. If shell execution and
+     `scripts/slop_linter.py` are available, extract PDF links first:
+     ```bash
+     python scripts/slop_linter.py <resume.pdf> --extract-pdf-links
+     ```
+     Otherwise, if you have Python file access to the uploaded PDF, inspect its `/Annots`
+     -> `/URI` annotations and AcroForm fields directly—never rely on `extract_text()` alone.
+   - **Zero-URL Anchor Hard Stop (Web & PDF Safety):** After reading the input, check BOTH:
+     1. Link-implying labels (`GitHub`, `LinkedIn`, `Portfolio`, `Website`, `Live`, `Demo`,
+        `Source`, or `↗`) that have no resolved `http(s)://` URL or readable handle
+        (`github.com/user`) attached.
+     2. **Every entry under `Projects`, `Personal Projects`, `Side Projects`, or
+        `Open Source`** that has no resolved URL attached (unless explicitly marked
+        `Private`, `Internal`, `Proprietary`, or `NDA`).
+     - If any of these lack a recovered URL, **STOP before generating a rewritten resume
+       or PDF**. List the unlinked profile anchors and project names in one clean checklist
+       and ask the user to paste the missing URLs (live site and/or repository links), or
+       confirm which projects are private/unlinked. Never treat `0 extracted / 0 output`
+       as passing Link Parity when profile anchors or personal projects exist.
    - **DOCX:** Check document headers, footers, layout tables, and XML hyperlink
      relationships (`rels`) so contact details and URLs are not missed.
    - **Multi-Column & Encoding Checks:** Verify reading order on two-column layouts so
@@ -74,10 +88,11 @@ Read `references/regional-norms.md` and infer or ask for the target market befor
    - **Unreadable Files:** If a PDF is scanned/image-only (near-empty selectable text) or
      password-protected, stop and ask for a selectable PDF, DOCX, Markdown, or pasted text.
 2. **Build a Link & Fact Inventory (internal checklist before rewriting):**
-   - **Links:** Every visible anchor label paired with its exact destination URL (`https://`,
-     `mailto:`, `tel:`). Flag bare `www.` links missing schemes, visible text vs. hidden
-     URI mismatches, `mailto:` mismatches, shortened/redirect links (`bit.ly`), or the
-     same URL accidentally duplicated across different projects.
+   - **Links:** Every visible anchor label and project name paired with its exact
+     destination URL (`https://`, `mailto:`, `tel:`). Flag bare `www.` links missing
+     schemes, visible text vs. hidden URI mismatches, `mailto:` mismatches, shortened or
+     redirect links (`bit.ly`), or the same URL accidentally duplicated across different
+     projects.
    - **Facts:** Exact name, contact info, role titles, companies, dates and precision,
      degrees, certifications, verified metrics, and exact technical/brand casing (e.g.,
      `Next.js`, `FastAPI`, `PostgreSQL`, `C#`, `gRPC`). Respect NDA/private-company work
@@ -96,14 +111,18 @@ Read `references/regional-norms.md` and infer or ask for the target market befor
 2. Rewrite Summary, Skills, Experience, and Projects under these hard constraints:
    - **Zero banned AI words** (see `references/slop-patterns.md`). Retain genuinely accurate
      engineering terminology (e.g., `deterministic` in distributed systems or build pipelines)
-     only when technically required, and note the justification if flagged.
+     only when technically required (can be exempted with `--allow` or `<!-- slop-ignore -->`).
    - **No gerund tails** (never end bullets with `, ensuring...`, `, enabling...`, `, driving...`, `, resulting in...`).
    - **No passive openers** (never start bullets with `Responsible for`, `Worked on`, `Assisted in`, `Tasked with`).
    - **No Rule-of-Three padding** (do not chain three abstract nouns like `scalability, reliability, and maintainability`).
    - **No bold-colon bullet spam** (never start Experience/Project bullets with `**Topic Label:** ...`; reserve bold category labels strictly for the Technical Skills section).
    - **No emojis or decorative icons** anywhere in headings, contact lines, or bullets.
    - **No skill progress bars or self-ratings** (`90%`, `4/5`, `★★★★☆`).
-   - **Clean links only:** Use Markdown anchor links (`[Project Name ↗](url)`) or short handles (`github.com/handle`), never raw `https://...` strings in visible text. Preserve every valid URL from the Link Inventory.
+   - **Clean links only:** Preserve every valid profile and personal project URL from the
+     Link Inventory. Never expose raw `https://...` strings in visible text:
+     - Profile links: short handles (`github.com/handle`) or clickable labels (`[GitHub](url)`).
+     - Single-link project: `[Project Name ↗](url)`.
+     - Dual-link project (Live + Repo): `**Project Name** | [Live ↗](url) · [GitHub](url)`.
    - **Bullet & length caps:** 3–5 bullets per role (hard cap 6), 12–20 words per bullet (hard cap 24). Normalize date format consistently across entries (e.g., `Jan 2023 – Present`).
    - **Verb variety:** Never start more than 2 bullets across the resume with the same verb.
    - **No em-dash spam:** Avoid `—` inside bullet bodies.
@@ -120,10 +139,11 @@ Read `references/regional-norms.md` and infer or ask for the target market befor
    ```bash
    python scripts/slop_linter.py <draft_resume.md> --strict
    ```
-2. **When the linter runs:** Fix all true `ERROR`s and aim for a Slop Score of `0` (or
-   document any justified `WARN`, such as `--max-total-words 1100` for a 2-page senior
-   resume, bold-styled role headers combining adjacent bullet counts, or alternate Skills
-   section headings like `Core Stack` until ignored/renamed).
+2. **When the linter runs:** Fix all `ERROR`s (including `unlinked-anchor`, `placeholder-link`,
+   and `stray-glyph`) and resolve every `unlinked-project` warning unless the project is
+   explicitly private/NDA. Re-run until the Slop Score is `0` (or every remaining `WARN`
+   is explicitly justified, e.g., `--max-total-words 1100` for a 2-page senior resume or
+   `--allow deterministic` for valid domain terminology).
 3. **Web AI / No-Script Fallback:** If you are running in a web chat (Gemini, Claude.ai,
    ChatGPT) or `scripts/slop_linter.py` is not present, **ignore/skip script execution
    completely** (do not attempt to run or recreate the script). Manually audit every
@@ -132,8 +152,9 @@ Read `references/regional-norms.md` and infer or ask for the target market befor
    one-line note at the end recommending a local coding agent or
    `python scripts/slop_linter.py --strict` for deterministic verification.
 4. **Pre-Export Integrity Gate (mandatory before delivering final output):**
-   - **Link Parity:** Every valid URL from Pass 1's Link Inventory is present and clickable
-     in the output; no anchor label (`GitHub`, `LinkedIn`, `Portfolio`, `↗`) is left
+   - **Link Parity:** Every valid profile and personal project URL from Pass 1's Link
+     Inventory (or supplied by the user) is present and clickable in the output; no
+     anchor label (`GitHub`, `LinkedIn`, `Portfolio`, `↗`) or public project is left
      unlinked; no template placeholder (`example.com`, `username`, `#`) remains; visible
      link text matches its target `href`/`mailto:`.
    - **Fact & Title Parity:** Contact info, role titles, companies, dates, degrees,
@@ -142,9 +163,9 @@ Read `references/regional-norms.md` and infer or ask for the target market befor
      PUA/mojibake glyphs, and no hidden/injected text carried over.
    - **PDF Visual & ATS Text-Layer Check (when exporting PDF):** Check page count (fix
      awkward 1.1-page spillover or split headings/entries across page breaks). Re-extract
-     text and `/Annots` URIs from the **generated** PDF to confirm intact clickable links,
-     clean reading order, and unbroken word spacing (watch for CSS `letter-spacing`,
-     `display: flex`, or `::before` pseudo-element artifacts).
+     text and `/Annots` URIs from the **generated** PDF (e.g., via `--extract-pdf-links`)
+     to confirm intact clickable links, clean reading order, and unbroken word spacing
+     (watch for CSS `letter-spacing`, `display: flex`, or `::before` artifacts).
    - **File Safety Check:** Confirm output was written to a separate filename rather than
      overwriting the original resume.
 
@@ -155,6 +176,6 @@ Read `references/regional-norms.md` and infer or ask for the target market befor
    any justified linter warnings.
 2. **De-Slopped Resume:** Clean Markdown (or formatted HTML/PDF/LaTeX using `templates/`),
    saved to a new filename when writing to disk.
-3. **Open Questions (only if needed):** Unreadable/missing links, scanned PDF notices,
-   visible-vs-hidden URL mismatches, date overlaps, hidden/suspicious text found, or up to
-   2–3 `[NEEDS METRIC]` items for the user to fill in.
+3. **Open Questions (only if needed):** Unreadable/missing profile or project links,
+   scanned PDF notices, visible-vs-hidden URL mismatches, date overlaps, hidden/suspicious
+   text found, or up to 2–3 `[NEEDS METRIC]` items for the user to fill in.
