@@ -48,6 +48,7 @@ Read `references/regional-norms.md` and infer or ask for the target market befor
 ## 3-Pass Workflow
 
 ### Pass 1: Fact Extraction & Structural Audit
+
 1. Read the user's raw resume and (optional) target job description.
 2. Extract only verified facts: roles, dates, tech stack, systems built, scale, and real outcomes.
 3. Flag structural red flags before rewriting:
@@ -58,6 +59,7 @@ Read `references/regional-norms.md` and infer or ask for the target market befor
    - Weak agency/portfolio filler projects or role-title mismatches.
 
 ### Pass 2: Content + Formatting De-Slop Rewrite
+
 1. Read `references/slop-patterns.md` and `references/before-after.md` before drafting any text.
 2. Rewrite Summary, Skills, Experience, and Projects under these hard constraints:
    - **Zero banned AI words** (see `references/slop-patterns.md`).
@@ -73,15 +75,13 @@ Read `references/regional-norms.md` and infer or ask for the target market befor
    - **No em-dash spam:** Avoid `—` inside bullet bodies.
 
 ### Pass 3: Deterministic Lint Gate
-1. Save the rewritten resume as Markdown and run:
+
+1. **Environment Check:** Run the Python linter **only if** both shell/terminal execution is available **and** `scripts/slop_linter.py` exists in the workspace:
    ```bash
    python scripts/slop_linter.py <draft_resume.md> --strict
    ```
-2. If the linter reports any `ERROR` or a Slop Score > 10, fix the flagged lines (both
-   content and formatting rules) and re-run until the score is `0` (or every remaining
-   `WARN` is explicitly justified, e.g., intentional 2-page senior resume with `--max-total-words 1100`).
-3. If Python execution is unavailable in the current environment, manually audit every
-   section and bullet against `references/slop-patterns.md` before outputting.
+2. **When the linter runs:** If it reports any `ERROR` or a Slop Score > 10, fix the flagged lines (both content and formatting rules) and re-run until the score is `0` (or every remaining `WARN` is explicitly justified, e.g., intentional 2-page senior resume with `--max-total-words 1100`).
+3. **Web AI / No-Script Fallback:** If you are running in a web chat (Gemini, Claude.ai, ChatGPT) or `scripts/slop_linter.py` is not present, **ignore/skip script execution completely** (do not attempt to run or recreate the script). Instead, manually audit every section and bullet against `references/slop-patterns.md`, estimate the Before -> After Slop Score using the same rules, and fix any violations before outputting.
 
 ## Output Format
 

@@ -15,12 +15,14 @@ An open Agent Skill and zero-dependency Python linter that removes both **AI con
 Recruiters and engineering managers spot AI-generated resumes not just by buzzwords, but by **identical formatting fingerprints**. `resume-deslopper` enforces a 3-pass workflow backed by a deterministic linter covering both:
 
 **Content Slop**
+
 - Banned AI clichés (`spearheaded`, `orchestrated`, `leveraged`, `robust`, `seamless`, `granular`, etc.)
 - Trailing gerund clauses (`, ensuring...`, `, enabling...`, `, driving...`)
 - Abstract Rule-of-Three padding (`reliability, scalability, and maintainability`)
 - Passive openers (`Responsible for`, `Worked on`, `Assisted in`) and fabricated metrics
 
 **Formatting & Structural Slop**
+
 - **Bold lead-in bullet spam** (`- **API Architecture:** Built...` outside Skills — the #1 LLM formatting tell)
 - **Outdated sections** (`Career Objective`, `References available upon request`, `Declaration`, `Marital Status`, `Hobbies`)
 - **Emoji / icon clutter** (`📧`, `🚀`, `✅`) and **skill progress bars / ratings** (`90%`, `4/5`, `★★★★☆`)
@@ -31,6 +33,7 @@ Recruiters and engineering managers spot AI-generated resumes not just by buzzwo
 ## Installation
 
 ### Option 1: One-Command Install (Agent Skills CLI)
+
 Works with Claude Code, Cursor, OpenCode, and other compatible coding agents:
 
 ```bash
@@ -40,40 +43,59 @@ npx skills add imtify/resume-deslopper
 ### Option 2: Manual Install (Global Skill)
 
 **Windows (PowerShell):**
+
 ```powershell
 # Claude Code
-git clone https://github.com/imtify/resume-deslopper.git "$HOME\.claude\skills\resume-deslopper"
+git clone [https://github.com/imtify/resume-deslopper.git](https://github.com/imtify/resume-deslopper.git) "$HOME\.claude\skills\resume-deslopper"
 
-# OpenCode / Antigravity / Cursor
-git clone https://github.com/imtify/resume-deslopper.git "$HOME\.agents\skills\resume-deslopper"
+# OpenCode / Cursor
+git clone [https://github.com/imtify/resume-deslopper.git](https://github.com/imtify/resume-deslopper.git) "$HOME\.agents\skills\resume-deslopper"
+
+# Antigravity IDE
+git clone [https://github.com/imtify/resume-deslopper.git](https://github.com/imtify/resume-deslopper.git) "$HOME\.gemini\config\skills\resume-deslopper"
 ```
 
 **macOS / Linux:**
+
 ```bash
 # Claude Code
-git clone https://github.com/imtify/resume-deslopper.git ~/.claude/skills/resume-deslopper
+git clone [https://github.com/imtify/resume-deslopper.git](https://github.com/imtify/resume-deslopper.git) ~/.claude/skills/resume-deslopper
 
-# OpenCode / Antigravity / Cursor
-git clone https://github.com/imtify/resume-deslopper.git ~/.agents/skills/resume-deslopper
+# OpenCode / Cursor
+git clone [https://github.com/imtify/resume-deslopper.git](https://github.com/imtify/resume-deslopper.git) ~/.agents/skills/resume-deslopper
+
+# Antigravity IDE
+git clone [https://github.com/imtify/resume-deslopper.git](https://github.com/imtify/resume-deslopper.git) ~/.gemini/config/skills/resume-deslopper
 ```
 
 ### Option 3: Standalone Linter Only (No AI Agent Required)
+
 Requires Python 3.9+ with zero external packages:
 
 ```bash
-git clone https://github.com/imtify/resume-deslopper.git
+git clone [https://github.com/imtify/resume-deslopper.git](https://github.com/imtify/resume-deslopper.git)
 cd resume-deslopper
 python scripts/slop_linter.py sample_resume.md --strict
 ```
 
-### Option 4: Web AI Users (Claude / ChatGPT / Gemini)
-Upload `SKILL.md` and `references/slop-patterns.md` to your Project, Custom GPT, or Gem instructions, then paste your resume and target job description.
+### Option 4: Web AI Users (Gemini / Claude.ai / ChatGPT)
+
+Upload **only** the Markdown instruction files below to your **Gemini Gem / Skill**, **Claude Project**, or **Custom GPT**, then paste your resume and target job description:
+
+- [`SKILL.md`](./SKILL.md)
+- [`references/slop-patterns.md`](./references/slop-patterns.md)
+- [`references/before-after.md`](./references/before-after.md)
+- [`references/regional-norms.md`](./references/regional-norms.md)
+
+> [!NOTE]
+> Web chat platforms block custom skills that include executable scripts. **Exclude the `scripts/` folder** when uploading to web chats. You can still run `python scripts/slop_linter.py` locally afterward to verify your final draft.
 
 ---
 
 ## Usage
 
 ### With an AI Coding Agent
+
 Invoke the skill in either `global-remote` (default) or `local-onsite` formatting mode:
 
 ```text
@@ -85,6 +107,7 @@ Use resume-deslopper in local-onsite mode to tailor my resume to this job descri
 ```
 
 ### With the Standalone Linter
+
 ```bash
 # Standard human-readable audit
 python scripts/slop_linter.py my_resume.md
@@ -97,6 +120,7 @@ python scripts/slop_linter.py my_resume.md --max-total-words 1100 --json
 ```
 
 **Sample Output (`sample_resume.md`):**
+
 ```text
 Resume De-Slopper Report — sample_resume.md
 ============================================================
@@ -104,7 +128,7 @@ Slop Score : 100/100  [AI SLOP DETECTED]
 Checked    : 137 words | 9 bullets | 20 errors | 3 warnings
 ------------------------------------------------------------
 [ERROR] Line   3 | emoji-usage        | Emoji or decorative icon detected
-[WARN ] Line   3 | raw-url            | Raw URL in visible text ('https://github.com/alexrahman')
+[WARN ] Line   3 | raw-url            | Raw URL in visible text ('[https://github.com/alexrahman](https://github.com/alexrahman)')
 [ERROR] Line   5 | outdated-section   | Remove outdated/non-engineering section: 'Career Objective'
 [WARN ] Line   9 | skill-rating-slop  | Subjective skill rating/bar detected: '90%'
 [ERROR] Line  14 | banned-word        | AI cliché detected: 'spearheaded'
@@ -117,11 +141,11 @@ Checked    : 137 words | 9 bullets | 20 errors | 3 warnings
 
 ## Before vs. After
 
-| AI Slop | De-Slopped Human Engineer |
-| :--- | :--- |
-| **AI Architecture:** Engineered a deterministic AI orchestration engine using direct SDKs, enabling transparent debugging and granular failure recovery. | Built a custom state machine directly on OpenAI and Anthropic SDKs instead of LangChain to control tool-call retries and fallbacks. |
-| **DevOps Automation:** Streamlined CI/CD pipelines on AWS EC2, driving operational excellence and reducing manual intervention. | Automated build, test, and AWS EC2 deployments with GitHub Actions, replacing manual SSH releases. |
-| **Database Optimization:** Spearheaded the optimization of mission-critical PostgreSQL queries, ensuring high-performance data retrieval and seamless scalability. | Added composite indexes and rewrote slow joins on order tables, cutting PostgreSQL query latency by 30%. |
+| AI Slop                                                                                                                                                            | De-Slopped Human Engineer                                                                                                           |
+| :----------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------- |
+| **AI Architecture:** Engineered a deterministic AI orchestration engine using direct SDKs, enabling transparent debugging and granular failure recovery.           | Built a custom state machine directly on OpenAI and Anthropic SDKs instead of LangChain to control tool-call retries and fallbacks. |
+| **DevOps Automation:** Streamlined CI/CD pipelines on AWS EC2, driving operational excellence and reducing manual intervention.                                    | Automated build, test, and AWS EC2 deployments with GitHub Actions, replacing manual SSH releases.                                  |
+| **Database Optimization:** Spearheaded the optimization of mission-critical PostgreSQL queries, ensuring high-performance data retrieval and seamless scalability. | Added composite indexes and rewrote slow joins on order tables, cutting PostgreSQL query latency by 30%.                            |
 
 ---
 
