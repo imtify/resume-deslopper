@@ -32,6 +32,9 @@ Recruiters and engineering managers spot AI-generated resumes not just by buzzwo
 
 ## Installation
 
+> [!TIP]
+> **For best results**, use this skill inside a local coding agent (Claude Code, Cursor, OpenCode, or Antigravity IDE) where `scripts/slop_linter.py` runs automatically as a deterministic gatekeeper. Web AI chats work as a manual fallback without automated linting.
+
 ### Option 1: One-Command Install (Agent Skills CLI)
 
 Works with Claude Code, Cursor, OpenCode, and other compatible coding agents:

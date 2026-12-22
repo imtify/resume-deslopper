@@ -81,7 +81,7 @@ Read `references/regional-norms.md` and infer or ask for the target market befor
    python scripts/slop_linter.py <draft_resume.md> --strict
    ```
 2. **When the linter runs:** If it reports any `ERROR` or a Slop Score > 10, fix the flagged lines (both content and formatting rules) and re-run until the score is `0` (or every remaining `WARN` is explicitly justified, e.g., intentional 2-page senior resume with `--max-total-words 1100`).
-3. **Web AI / No-Script Fallback:** If you are running in a web chat (Gemini, Claude.ai, ChatGPT) or `scripts/slop_linter.py` is not present, **ignore/skip script execution completely** (do not attempt to run or recreate the script). Instead, manually audit every section and bullet against `references/slop-patterns.md`, estimate the Before -> After Slop Score using the same rules, and fix any violations before outputting.
+3. **Web AI / No-Script Fallback:** If you are running in a web chat (Gemini, Claude.ai, ChatGPT) or `scripts/slop_linter.py` is not present, **ignore/skip script execution completely** (do not attempt to run or recreate the script). Instead, manually audit every section and bullet against `references/slop-patterns.md`, estimate the Before -> After Slop Score using the same rules, and fix any violations before outputting. Add a brief one-line note at the end recommending a local coding agent or `python scripts/slop_linter.py --strict` for deterministic verification.
 
 ## Output Format
 
