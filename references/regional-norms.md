@@ -1,0 +1,15 @@
+# Regional & Hiring-Context Formatting Norms
+
+Adjust header and layout choices based on where the candidate is applying.
+
+## Mode 1: `global-remote` (US / EU / Remote-First Tech)
+- **Header:** Centered or left-aligned name only; omit target role subtitle if Summary + latest job title already state it.
+- **Contact & Links:** Compact single line or clean two-line header using short readable handles (`github.com/handle`, `linkedin.com/in/handle`).
+- **Length:** Strictly 1 page for < 6 years of software experience; 2 pages max for senior/staff roles.
+- **Photo / Personal Info:** Never include photo, age, marital status, or full street address.
+
+## Mode 2: `local-onsite` (South Asia / Corporate / Product Companies with HR Screening)
+- **Header:** Left-aligned name with a clean target role title directly underneath (`Software Engineer`) so HR screeners identify the track in 2 seconds.
+- **Links:** Clickable project names (`Project Name ↗`) keep digital PDFs clean while header anchor links stay neat. If the user expects heavy printed review, offer short readable handles in the header.
+- **Overlapping Dates:** Local on-site HR teams flag overlapping full-time roles quickly. Always label concurrent side or remote engagements explicitly as `(Remote, Contract)` or `(Part-Time)`.
+- **Education & Certifications:** Keep concise at the bottom; include relevant networking/cloud certifications (AWS, CCNA) when targeting systems/fundamentals roles.

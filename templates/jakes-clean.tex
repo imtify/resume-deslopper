@@ -1,0 +1,54 @@
+% Clean Single-Column Monochrome Engineering Resume (LaTeX)
+\documentclass[letterpaper,10.5pt]{article}
+\usepackage[empty]{fullpage}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+
+\addtolength{\oddsidemargin}{-0.5in}
+\addtolength{\evensidemargin}{-0.5in}
+\addtolength{\textwidth}{1in}
+\addtolength{\topmargin}{-0.55in}
+\addtolength{\textheight}{1.1in}
+
+\raggedbottom
+\raggedright
+\setlength{\tabcolsep}{0in}
+
+\titleformat{\section}{\vspace{-4pt}\scshape\raggedright\large}{}{0em}{}[\titlerule \vspace{-5pt}]
+
+\begin{document}
+
+% Header
+{\Huge \textbf{YOUR FULL NAME}} \\
+\vspace{2pt}
+{\large Software Engineer} \\
+\vspace{3pt}
+\small City, Country $\cdot$ +880-0000-000000 $\cdot$ \href{mailto:email@example.com}{email@example.com} \\
+\href{https://github.com/username}{GitHub} $\cdot$ \href{https://linkedin.com/in/username}{LinkedIn} $\cdot$ \href{https://yoursite.com}{Portfolio}
+
+\section{Summary}
+\small Software Engineer with X years of production work in TypeScript, Python, and PostgreSQL.
+
+\section{Technical Skills}
+\small
+\textbf{Languages:} TypeScript, JavaScript, Python, SQL \\
+\textbf{Backend:} Node.js, FastAPI, REST APIs, PostgreSQL, MongoDB \\
+\textbf{Systems:} Linux, AWS (EC2, S3), Git, CI/CD
+
+\section{Experience}
+\textbf{Software Engineer} $|$ Company Name \hfill \textit{Jan 2023 -- Present}
+\begin{itemize}[leftmargin=0.15in, itemsep=-2pt, topsep=2pt]
+  \item Built production APIs and client integrations in TypeScript and PostgreSQL.
+  \item Rewrote slow database queries, reducing fetch latency by 30\%.
+\end{itemize}
+
+\section{Projects}
+\textbf{\href{https://example.com}{Project Name $\nearrow$}} $|$ \textit{Python, FastAPI, TypeScript}
+\begin{itemize}[leftmargin=0.15in, itemsep=-2pt, topsep=2pt]
+  \item Built a custom state machine on direct LLM SDKs to manage retries and error recovery.
+\end{itemize}
+
+\end{document}

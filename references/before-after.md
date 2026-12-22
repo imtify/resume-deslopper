@@ -1,0 +1,23 @@
+# Role-Specific Before vs. After Examples
+
+Use these examples to calibrate tone during Pass 2. Notice how the clean versions are shorter, drop abstract nouns, and name concrete mechanisms.
+
+## Backend / Systems
+- **Before (Slop):** `Spearheaded the optimization of mission-critical PostgreSQL queries, ensuring high-performance data retrieval and seamless scalability.`
+- **After (Clean):** `Added composite indexes and rewrote slow joins on order tables, cutting PostgreSQL query latency by 30%.`
+
+## Full-Stack / Web
+- **Before (Slop):** `Architected a robust reusable component library and design system, fostering cross-team synergy and accelerating feature delivery.`
+- **After (Clean):** `Built a shared React component library used across 3 apps, cutting average UI feature delivery time by ~25%.`
+
+## AI / LLM Engineering
+- **Before (Slop):** `Orchestrated cutting-edge generative AI workflows leveraging RAG and prompt engineering, enabling deterministic and granular outputs.`
+- **After (Clean):** `Built a FastAPI content service over OpenAI APIs with JSON Schema validation and retry handling for malformed outputs.`
+
+## DevOps / Infrastructure
+- **Before (Slop):** `Streamlined CI/CD deployment pipelines on AWS EC2, driving operational excellence and reducing manual intervention.`
+- **After (Clean):** `Automated build, test, and zero-downtime deployments to AWS EC2 using GitHub Actions, replacing manual SSH releases.`
+
+## Personal / Side Projects
+- **Before (Slop):** `Developed a next-generation, innovative daily utility platform offering an immersive browsing experience across devices.`
+- **After (Clean):** `Built a static Next.js utility site with Dhaka bus route/fare lookup from local JSON datasets and browser-side PDF conversion.`

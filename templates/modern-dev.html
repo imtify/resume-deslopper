@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Software Engineer Resume</title>
+  <style>
+    @page { size: A4; margin: 14mm 15mm; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #111111;
+      font-size: 9.6pt;
+      line-height: 1.42;
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    @media print { body { padding: 0; max-width: none; } }
+    header { margin-bottom: 14px; }
+    h1 { font-size: 19pt; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
+    .role { font-size: 11pt; font-weight: 500; color: #374151; margin-top: 2px; }
+    .meta, .links { font-size: 8.8pt; color: #374151; margin-top: 4px; }
+    .links a, .proj-link { color: #111111; text-decoration: none; border-bottom: 1px solid #d1d5db; }
+    .links a:hover, .proj-link:hover { border-bottom-color: #111111; }
+    h2 {
+      font-size: 9.5pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      border-bottom: 1px solid #111111;
+      padding-bottom: 2px;
+      margin: 14px 0 8px;
+    }
+    .entry { margin-bottom: 10px; }
+    .entry-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .entry-title { font-weight: 700; font-size: 9.8pt; }
+    .entry-sub { color: #374151; font-weight: 500; }
+    .entry-date { font-size: 8.6pt; color: #4b5563; white-space: nowrap; }
+    ul { margin: 4px 0 0 16px; }
+    li { margin-bottom: 3px; }
+    .skills-row { margin-bottom: 3px; }
+    .skills-row strong { font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>YOUR FULL NAME</h1>
+    <div class="role">Software Engineer</div>
+    <div class="meta">City, Country &nbsp;&bull;&nbsp; +880-0000-000000 &nbsp;&bull;&nbsp; email@example.com</div>
+    <div class="links">
+      <a href="https://github.com/username">GitHub</a> &nbsp;&bull;&nbsp;
+      <a href="https://linkedin.com/in/username">LinkedIn</a> &nbsp;&bull;&nbsp;
+      <a href="https://yoursite.com">Portfolio</a>
+    </div>
+  </header>
+
+  <section>
+    <h2>Summary</h2>
+    <p>Software Engineer with X years of production experience building backend services and web applications in TypeScript and Python.</p>
+  </section>
+
+  <section>
+    <h2>Technical Skills</h2>
+    <div class="skills-row"><strong>Languages:</strong> TypeScript, JavaScript, Python, SQL</div>
+    <div class="skills-row"><strong>Backend &amp; Data:</strong> Node.js, FastAPI, PostgreSQL, Redis, REST APIs</div>
+    <div class="skills-row"><strong>Infrastructure:</strong> Linux, Docker, AWS (EC2, S3), GitHub Actions</div>
+  </section>
+
+  <section>
+    <h2>Experience</h2>
+    <div class="entry">
+      <div class="entry-head">
+        <div class="entry-title">Software Engineer &nbsp;|&nbsp; <span class="entry-sub">Company Name</span></div>
+        <div class="entry-date">Jan 2023 &ndash; Present</div>
+      </div>
+      <ul>
+        <li>Built and maintained backend APIs in TypeScript and PostgreSQL handling 50k daily requests.</li>
+        <li>Added composite indexes on order lookup tables, cutting p95 query latency by 30%.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>Projects</h2>
+    <div class="entry">
+      <div class="entry-head">
+        <div class="entry-title"><a class="proj-link" href="https://example.com">Project Name &#8599;</a> &nbsp;|&nbsp; <span class="entry-sub">Python, FastAPI, TypeScript</span></div>
+      </div>
+      <ul>
+        <li>Built a custom state machine directly on LLM SDKs to control tool-call retries and fallbacks.</li>
+      </ul>
+    </div>
+  </section>
+</body>
+</html>
