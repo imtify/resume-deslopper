@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Deterministic AI-Slop, Structure & Link-Integrity Linter for Engineering Resumes (v1.2.0).
+Deterministic AI-Slop, Structure & Link-Integrity Linter for Engineering Resumes (v1.2.1).
 Zero external dependencies (Python 3.9+ stdlib only).
 
 Checks linguistic AI slop, structural/formatting tells, AND link/encoding integrity:
@@ -14,10 +14,11 @@ Checks linguistic AI slop, structural/formatting tells, AND link/encoding integr
   - Raw bare URLs (https://...) in visible text
   - Unlinked anchor labels (GitHub, LinkedIn, Portfolio, Live Demo, ↗ without a link)
   - Unlinked personal/open-source project entries (warns unless marked Private/NDA)
+  - Redirect wrappers & tracking URLs (google.com/url?q=, safelinks, bit.ly, utm_*)
   - Leftover template placeholder URLs (example.com, username, #)
   - Skill self-ratings / progress bars (90%, 4/5, stars)
   - Bullet word caps, bullet density per role (resets on ### & bold role headers), total words
-  - Zero-dependency PDF /URI link extraction (--extract-pdf-links)
+  - Zero-dependency PDF /URI link extraction with redirect-wrapper detection (--extract-pdf-links)
 
 Usage:
     python scripts/slop_linter.py resume.md
@@ -36,6 +37,7 @@ import zlib
 from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlencode, urlparse, urlunparse
 
 BANNED_WORDS: tuple[str, ...] = (
     # Overused AI verbs
@@ -115,7 +117,7 @@ MD_VALID_LINK_RE = re.compile(
 HTML_COMMENT_RE = re.compile(r"<!--.*?-->")
 SLOP_IGNORE_RE = re.compile(r"<!--\s*slop-ignore\s*-->", re.IGNORECASE)
 MD_STYLE_RE = re.compile(r"[`*_~]+")
-RAW_URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
+RAW_URL_RE = re.compile(r"https?://[^\s)\]>\"']+", re.IGNORECASE)
 SHORT_HANDLE_RE = re.compile(
     r"\b(?:github\.com|linkedin\.com|gitlab\.com|bitbucket\.org)/\S+", re.IGNORECASE
 )
@@ -186,6 +188,16 @@ PLACEHOLDER_LINK_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Redirect wrappers, link shorteners, or tracking query params
+REDIRECT_LINK_RE = re.compile(
+    r"(?:https?://(?:www\.)?(?:google\.com/url\?|"
+    r"l(?:m)?\.facebook\.com/|"
+    r"[a-z0-9.-]*safelinks\.protection\.outlook\.com/|"
+    r"bit\.ly/|tinyurl\.com/|t\.co/)|"
+    r"[?&]utm_[a-z]+=)",
+    re.IGNORECASE,
+)
+
 # Link-implying labels that should not sit unlinked in headers, headings, or contact bars
 UNLINKED_KEYWORD_RE = re.compile(
     r"\b(GitHub|LinkedIn|Portfolio|Website|Live\s+Demo)\b"
@@ -213,9 +225,66 @@ def strip_markdown(text: str) -> str:
     return text.strip()
 
 
+def inspect_redirect_url(uri: str) -> dict | None:
+    """
+    Detect redirect wrappers (google.com/url?q=..., Facebook, Outlook safelinks, shorteners)
+    or utm_* tracking parameters and suggest the unwrapped canonical URL when possible.
+    """
+    if not REDIRECT_LINK_RE.search(uri):
+        return None
+
+    parsed = urlparse(uri)
+    host = parsed.netloc.lower()
+    qs = parse_qs(parsed.query, keep_blank_values=False)
+    suggested: str | None = None
+    reason = "redirect/shortener wrapper"
+
+    if host.endswith("google.com") and parsed.path.startswith("/url"):
+        target = (qs.get("q") or qs.get("url") or [None])[0]
+        if target:
+            suggested = unquote(target)
+            reason = "Google Docs redirect wrapper"
+    elif "safelinks.protection.outlook.com" in host:
+        target = (qs.get("url") or [None])[0]
+        if target:
+            suggested = unquote(target)
+            reason = "Outlook SafeLinks wrapper"
+    elif host in ("l.facebook.com", "lm.facebook.com"):
+        target = (qs.get("u") or [None])[0]
+        if target:
+            suggested = unquote(target)
+            reason = "Facebook redirect wrapper"
+    elif any(k.lower().startswith("utm_") for k in qs):
+        clean_qs = {
+            k: v for k, v in qs.items() if not k.lower().startswith("utm_")
+        }
+        suggested = urlunparse(
+            parsed._replace(query=urlencode(clean_qs, doseq=True))
+        )
+        reason = "tracking query parameters (utm_*)"
+
+    # Strip any remaining utm_* from unwrapped target too
+    if suggested:
+        sp = urlparse(suggested)
+        sqs = parse_qs(sp.query, keep_blank_values=False)
+        if any(k.lower().startswith("utm_") for k in sqs):
+            clean_sqs = {
+                k: v for k, v in sqs.items() if not k.lower().startswith("utm_")
+            }
+            suggested = urlunparse(
+                sp._replace(query=urlencode(clean_sqs, doseq=True))
+            )
+
+    return {
+        "raw": uri,
+        "reason": reason,
+        "suggested": suggested,
+    }
+
+
 def extract_pdf_links(filepath: Path) -> dict:
     """
-    Extract clickable /URI hyperlinks from a PDF file.
+    Extract clickable /URI hyperlinks from a PDF file and flag redirect wrappers.
     Uses pypdf/PyPDF2 when installed; otherwise falls back to pure-stdlib zlib + regex.
     """
     links: list[str] = []
@@ -240,6 +309,7 @@ def extract_pdf_links(filepath: Path) -> dict:
         except Exception:
             continue
 
+    extracted = False
     if pdf_reader_cls is not None:
         try:
             reader = pdf_reader_cls(str(filepath))
@@ -257,49 +327,50 @@ def extract_pdf_links(filepath: Path) -> dict:
                         if isinstance(uri_val, bytes):
                             uri_val = uri_val.decode("utf-8", errors="replace")
                         add_link(str(uri_val))
-            return {
-                "file": filepath.name,
-                "method": method,
-                "count": len(links),
-                "links": links,
-            }
+            extracted = True
         except Exception:
             method = "stdlib-scan-fallback"
 
     # Zero-dependency fallback: scan raw PDF bytes + FlateDecode streams for /URI entries
-    raw_bytes = filepath.read_bytes()
-    uri_paren_re = re.compile(rb"/URI\s*\(((?:\\.|[^\\)])+)\)")
-    uri_hex_re = re.compile(rb"/URI\s*<([0-9A-Fa-f\s]+)>")
-    stream_re = re.compile(rb"stream\r?\n(.*?)\r?\nendstream", re.DOTALL)
+    if not extracted:
+        raw_bytes = filepath.read_bytes()
+        uri_paren_re = re.compile(rb"/URI\s*\(((?:\\.|[^\\)])+)\)")
+        uri_hex_re = re.compile(rb"/URI\s*<([0-9A-Fa-f\s]+)>")
+        stream_re = re.compile(rb"stream\r?\n(.*?)\r?\nendstream", re.DOTALL)
 
-    def scan_blob(blob: bytes) -> None:
-        for match in uri_paren_re.finditer(blob):
-            unescaped = re.sub(rb"\\([()\\])", r"\1", match.group(1))
-            add_link(unescaped.decode("utf-8", errors="replace"))
-        for match in uri_hex_re.finditer(blob):
-            hex_clean = re.sub(rb"\s+", b"", match.group(1))
-            try:
-                decoded = bytes.fromhex(hex_clean.decode("ascii"))
-                add_link(decoded.decode("utf-8", errors="replace"))
-            except ValueError:
-                continue
+        def scan_blob(blob: bytes) -> None:
+            for match in uri_paren_re.finditer(blob):
+                unescaped = re.sub(rb"\\([()\\])", r"\1", match.group(1))
+                add_link(unescaped.decode("utf-8", errors="replace"))
+            for match in uri_hex_re.finditer(blob):
+                hex_clean = re.sub(rb"\s+", b"", match.group(1))
+                try:
+                    decoded = bytes.fromhex(hex_clean.decode("ascii"))
+                    add_link(decoded.decode("utf-8", errors="replace"))
+                except ValueError:
+                    continue
 
-    scan_blob(raw_bytes)
-    for stream_match in stream_re.finditer(raw_bytes):
-        chunk = stream_match.group(1)
-        for wbits in (zlib.MAX_WBITS, -zlib.MAX_WBITS):
-            try:
-                decompressed = zlib.decompress(chunk, wbits)
-                scan_blob(decompressed)
-                break
-            except zlib.error:
-                continue
+        scan_blob(raw_bytes)
+        for stream_match in stream_re.finditer(raw_bytes):
+            chunk = stream_match.group(1)
+            for wbits in (zlib.MAX_WBITS, -zlib.MAX_WBITS):
+                try:
+                    decompressed = zlib.decompress(chunk, wbits)
+                    scan_blob(decompressed)
+                    break
+                except zlib.error:
+                    continue
+
+    redirect_warnings = [
+        info for uri in links if (info := inspect_redirect_url(uri)) is not None
+    ]
 
     return {
         "file": filepath.name,
         "method": method,
         "count": len(links),
         "links": links,
+        "redirect_warnings": redirect_warnings,
     }
 
 
@@ -526,6 +597,26 @@ def lint_resume(
                     excerpt=clean_line[:90],
                 )
             )
+
+        # Check redirect wrappers & tracking query params inside any URL on the line
+        for url_match in RAW_URL_RE.finditer(raw_no_comment):
+            redirect_info = inspect_redirect_url(url_match.group(0))
+            if redirect_info:
+                hint = (
+                    f" -> use '{redirect_info['suggested']}'"
+                    if redirect_info["suggested"]
+                    else ""
+                )
+                issues.append(
+                    Issue(
+                        line=idx,
+                        severity="ERROR",
+                        rule="redirect-link",
+                        message=f"Redirect/tracking URL ({redirect_info['reason']}){hint}",
+                        points=8,
+                        excerpt=url_match.group(0)[:90],
+                    )
+                )
 
         # Check unlinked anchors (dropped hyperlinks from PDF extraction)
         unlinked_text = MD_VALID_LINK_RE.sub("", raw_no_comment)
@@ -849,6 +940,13 @@ def print_pdf_links_report(result: dict) -> None:
         return
     for i, uri in enumerate(result["links"], start=1):
         print(f"  {i}. {uri}")
+
+    if result["redirect_warnings"]:
+        print("\nRedirect / Tracking URLs Detected:")
+        for w in result["redirect_warnings"]:
+            print(f"  [WARN] {w['reason']}: {w['raw']}")
+            if w["suggested"]:
+                print(f"         -> Clean URL: {w['suggested']}")
 
 
 def main() -> int:
