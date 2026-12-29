@@ -6,7 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat)](./LICENSE)
 [![GitHub Stars](https://img.shields.io/github/stars/imtify/resume-deslopper?style=flat)](https://github.com/imtify/resume-deslopper/stargazers)
 
-An open Agent Skill and zero-dependency Python linter that removes both **AI content slop** and **templated AI formatting** from software engineering resumes—while guarding against common PDF/DOCX extraction, hyperlink, and export failures.
+An open Agent Skill and zero-dependency Python linter for local AI coding agents that removes both **AI content slop** and **templated AI formatting** from software engineering resumes—while enforcing deterministic linting, hyperlink preservation, and ATS-safe export verification.
 
 ---
 
@@ -16,7 +16,7 @@ Recruiters and engineering managers spot AI-generated resumes not just by buzzwo
 
 **Content Slop**
 
-- Banned AI clichés (`spearheaded`, `orchestrated`, `leveraged`, `robust`, `seamless`, `granular`, etc.)
+- Banned AI clichés (`spearheaded`, `orchestrated`, `leveraged`, `robust`, `seamless`, `granular`, etc.) with `--allow` and inline `<!-- slop-ignore -->` exemptions for genuine technical terms
 - Trailing gerund clauses (`, ensuring...`, `, enabling...`, `, driving...`)
 - Abstract Rule-of-Three padding (`reliability, scalability, and maintainability`)
 - Passive openers (`Responsible for`, `Worked on`, `Assisted in`), fabricated metrics, and silent title inflation
@@ -30,22 +30,23 @@ Recruiters and engineering managers spot AI-generated resumes not just by buzzwo
 
 ---
 
-## Integrity & Edge-Case Safeguards (`SKILL.md` v1.2.0)
+## Integrity & Edge-Case Safeguards
 
-Real-world resume workflows fail silently in ways plain text prompts miss. `SKILL.md` adds pre-rewrite and pre-export gates for:
+Real-world resume workflows fail silently in ways plain text prompts miss. `SKILL.md` (`v1.2.2`) and `slop_linter.py` add pre-rewrite and post-export gates for:
 
-- **Hyperlink & Contact Preservation:** Extracts PDF `/Annots` URI links and AcroForm fields—plus DOCX headers, footers, layout tables, and XML hyperlink relationships—before rewriting. Flags mismatched visible-vs-hidden URLs, line-wrapped links, stale redirects, and leftover placeholders (`example.com`, `username`, `#`).
-- **Fact, Title & Casing Parity:** Verifies contact info, role titles (no silent inflation), dates, degrees, certifications, real metrics, and exact tech/brand casing (`Next.js`, `FastAPI`, `C#`) survive compression. Respects NDA/private projects and caps `[NEEDS METRIC]` flags.
-- **Broken Input Detection:** Catches two-column reading-order scrambling, broken font ligatures (`fi`/`fl`), stray icon glyphs (`\uE000–\uF8FF`, `\uFFFD`), scanned/image-only PDFs, and password-protected files—asking for clean input instead of guessing.
-- **Export-Safe Escaping & ATS Layer Check:** Enforces escaping of LaTeX (`%`, `&`, `_`, `#`, `$`, `~`, `^`) and HTML (`&`, `<`, `>`) special characters, preserves Unicode/non-Latin names, checks PDF page-break overflow, and re-extracts generated PDFs to verify clickable links and unbroken word spacing.
-- **Prompt-Injection & File Safety:** Treats uploaded resume content strictly as untrusted data (ignoring hidden/white-text instructions), strips sensitive PII in `global-remote` mode, and writes revised files to a new filename instead of overwriting the original resume.
+- **Zero-Dependency PDF Link Extraction & Parity:** Extracts clickable `/URI` annotations from PDFs (`--extract-pdf-links`, using `pypdf` if available or a pure-stdlib `zlib` fallback) and DOCX XML hyperlink relationships before rewriting, then re-verifies every clickable link in the exported PDF.
+- **Auto-Locate & Zero-URL Anchor Hard Stop:** If a PDF is pasted as an inline chat image/OCR without `/URI` data, the agent searches the workspace for the source file first. If profile anchors (`GitHub`, `LinkedIn`, `Portfolio`, `↗`) or public projects still lack URLs, it stops and asks instead of shipping dead links.
+- **Redirect & Tracking Unwrapper:** Detects and unwraps `google.com/url?q=...`, Outlook SafeLinks, Facebook redirects, shorteners, and `utm_*` tracking params, while catching leftover template placeholders (`example.com`, `username`, `#`).
+- **Fact, Title & Casing Parity:** Preserves exact contact info, role titles (no silent inflation), dates, degrees, certifications, verified metrics, and brand casing (`Next.js`, `FastAPI`, `C#`). Respects NDA/private projects and caps `[NEEDS METRIC]` flags.
+- **Broken Input & ATS Checks:** Catches two-column reading-order issues, broken ligatures (`fi`/`fl`), stray Private Use Area glyphs (`\uE000–\uF8FF`, `\uFFFD`), scanned/image-only PDFs, and unescaped LaTeX/HTML characters.
+- **Prompt-Injection & File Safety:** Treats resume text strictly as untrusted data (ignoring hidden/white-text instructions), writes outputs to new filenames (`<name>_deslopped.md` / `.pdf`), and cleans up temporary scratch files.
 
 ---
 
 ## Installation
 
 > [!TIP]
-> **For best results**, use this skill inside a local coding agent (Claude Code, Cursor, OpenCode, or Antigravity IDE) where `scripts/slop_linter.py` runs automatically as a deterministic gatekeeper (and local PDF libraries like `pypdf` / `pdfplumber`, if installed, can verify hyperlink annotations). Web AI chats work as a manual fallback without automated linting.
+> Designed for **local AI coding agents** (Claude Code, OpenCode, Cursor, Windsurf, Antigravity IDE) where `scripts/slop_linter.py` runs automatically as a deterministic gatekeeper. You can also run the Python linter standalone from any terminal.
 
 ### Option 1: One-Command Install (Agent Skills CLI)
 
@@ -61,26 +62,26 @@ npx skills add imtify/resume-deslopper
 
 ```powershell
 # Claude Code
-git clone [https://github.com/imtify/resume-deslopper.git](https://github.com/imtify/resume-deslopper.git) "$HOME\.claude\skills\resume-deslopper"
+git clone https://github.com/imtify/resume-deslopper.git "$HOME\.claude\skills\resume-deslopper"
 
 # OpenCode / Cursor
-git clone [https://github.com/imtify/resume-deslopper.git](https://github.com/imtify/resume-deslopper.git) "$HOME\.agents\skills\resume-deslopper"
+git clone https://github.com/imtify/resume-deslopper.git "$HOME\.agents\skills\resume-deslopper"
 
 # Antigravity IDE
-git clone [https://github.com/imtify/resume-deslopper.git](https://github.com/imtify/resume-deslopper.git) "$HOME\.gemini\config\skills\resume-deslopper"
+git clone https://github.com/imtify/resume-deslopper.git "$HOME\.gemini\config\skills\resume-deslopper"
 ```
 
 **macOS / Linux:**
 
 ```bash
 # Claude Code
-git clone [https://github.com/imtify/resume-deslopper.git](https://github.com/imtify/resume-deslopper.git) ~/.claude/skills/resume-deslopper
+git clone https://github.com/imtify/resume-deslopper.git ~/.claude/skills/resume-deslopper
 
 # OpenCode / Cursor
-git clone [https://github.com/imtify/resume-deslopper.git](https://github.com/imtify/resume-deslopper.git) ~/.agents/skills/resume-deslopper
+git clone https://github.com/imtify/resume-deslopper.git ~/.agents/skills/resume-deslopper
 
 # Antigravity IDE
-git clone [https://github.com/imtify/resume-deslopper.git](https://github.com/imtify/resume-deslopper.git) ~/.gemini/config/skills/resume-deslopper
+git clone https://github.com/imtify/resume-deslopper.git ~/.gemini/config/skills/resume-deslopper
 ```
 
 ### Option 3: Standalone Linter Only (No AI Agent Required)
@@ -88,22 +89,10 @@ git clone [https://github.com/imtify/resume-deslopper.git](https://github.com/im
 Requires Python 3.9+ with zero external packages:
 
 ```bash
-git clone [https://github.com/imtify/resume-deslopper.git](https://github.com/imtify/resume-deslopper.git)
+git clone https://github.com/imtify/resume-deslopper.git
 cd resume-deslopper
 python scripts/slop_linter.py sample_resume.md --strict
 ```
-
-### Option 4: Web AI Users (Gemini / Claude.ai / ChatGPT)
-
-Upload **only** the Markdown instruction files below to your **Gemini Gem / Skill**, **Claude Project**, or **Custom GPT**, then paste your resume and target job description:
-
-- [`SKILL.md`](./SKILL.md)
-- [`references/slop-patterns.md`](./references/slop-patterns.md)
-- [`references/before-after.md`](./references/before-after.md)
-- [`references/regional-norms.md`](./references/regional-norms.md)
-
-> [!NOTE]
-> Web chat platforms block custom skills that include executable scripts. **Exclude the `scripts/` folder** when uploading to web chats. Also, if a web chat cannot read clickable hyperlinks embedded inside your PDF, paste your profile and project URLs alongside the file. You can run `python scripts/slop_linter.py` locally afterward to verify your final draft.
 
 ---
 
@@ -111,14 +100,17 @@ Upload **only** the Markdown instruction files below to your **Gemini Gem / Skil
 
 ### With an AI Coding Agent
 
-Invoke the skill in either `global-remote` (default) or `local-onsite` formatting mode:
+> [!IMPORTANT]
+> **Tip for PDFs:** Pass the **local file path** (e.g., `Shift + Right-click` -> `Copy as path` on Windows) or `@mention` a PDF stored inside your open workspace folder instead of attaching it as an inline chat image. Inline chat attachments convert PDFs to screenshots/OCR and strip clickable `/URI` hyperlink annotations.
+
+Invoke the skill in `global-remote` (default) or `local-onsite` formatting mode:
 
 ```text
-Use resume-deslopper in global-remote mode to audit and rewrite my resume.
+Use resume-deslopper in global-remote mode to audit and rewrite "C:\Users\you\Desktop\resume.pdf".
 ```
 
 ```text
-Use resume-deslopper in local-onsite mode to tailor my resume to this job description.
+Use resume-deslopper in local-onsite mode to tailor @resume.md to this job description.
 ```
 
 ### With the Standalone Linter
@@ -130,37 +122,40 @@ python scripts/slop_linter.py my_resume.md
 # Fail with exit code 1 if any ERROR exists (useful for agent loops & CI)
 python scripts/slop_linter.py my_resume.md --strict
 
-# 2-page senior resume threshold + JSON output
-python scripts/slop_linter.py my_resume.md --max-total-words 1100 --json
+# Extract and verify clickable /URI hyperlinks inside a PDF
+python scripts/slop_linter.py my_resume.pdf --extract-pdf-links
+
+# Exempt valid domain terminology and allow 2-page length with JSON output
+python scripts/slop_linter.py my_resume.md --allow deterministic --max-total-words 1100 --json
 ```
 
 **Sample Output (`sample_resume.md`):**
 
 ```text
-Resume De-Slopper Report — sample_resume.md
+Resume De-Slopper Report - sample_resume.md
 ============================================================
 Slop Score : 100/100  [AI SLOP DETECTED]
 Checked    : 137 words | 9 bullets | 20 errors | 3 warnings
 ------------------------------------------------------------
-[ERROR] Line   3 | emoji-usage        | Emoji or decorative icon detected
-[WARN ] Line   3 | raw-url            | Raw URL in visible text ('[https://github.com/alexrahman](https://github.com/alexrahman)')
+[ERROR] Line   3 | emoji-usage        | Emoji or decorative icon detected (breaks ATS & looks templated)
+[WARN ] Line   3 | raw-url            | Raw URL in visible text ('https://github.com/alexrahman'): use anchor text or short handle
 [ERROR] Line   5 | outdated-section   | Remove outdated/non-engineering section: 'Career Objective'
 [WARN ] Line   9 | skill-rating-slop  | Subjective skill rating/bar detected: '90%'
 [ERROR] Line  14 | banned-word        | AI cliché detected: 'spearheaded'
 [ERROR] Line  16 | passive-opener     | Weak passive opener detected: 'Responsible for'
 [WARN ] Line  13 | bullet-overload    | 'Software Engineer | Acme Corp' has 7 bullets (target <= 6)
-[ERROR] Line  14 | bold-leadin-spam   | AI formatting pattern: bold 'Label:' prefix on 3 bullets outside Skills
+[ERROR] Line  14 | bold-leadin-spam   | AI formatting pattern: bold 'Label:' prefix on 3 bullets outside Skills (lines 14, 15, 17)
 ```
 
 ---
 
 ## Before vs. After
 
-| AI Slop                                                                                                                                                            | De-Slopped Human Engineer                                                                                                           |
-| :----------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------- |
-| **AI Architecture:** Engineered a deterministic AI orchestration engine using direct SDKs, enabling transparent debugging and granular failure recovery.           | Built a custom state machine directly on OpenAI and Anthropic SDKs instead of LangChain to control tool-call retries and fallbacks. |
-| **DevOps Automation:** Streamlined CI/CD pipelines on AWS EC2, driving operational excellence and reducing manual intervention.                                    | Automated build, test, and AWS EC2 deployments with GitHub Actions, replacing manual SSH releases.                                  |
-| **Database Optimization:** Spearheaded the optimization of mission-critical PostgreSQL queries, ensuring high-performance data retrieval and seamless scalability. | Added composite indexes and rewrote slow joins on order tables, cutting PostgreSQL query latency by 30%.                            |
+| AI Slop | De-Slopped Human Engineer |
+| :--- | :--- |
+| **AI Architecture:** Engineered a deterministic AI orchestration engine using direct SDKs, enabling transparent debugging and granular failure recovery. | Built a custom state machine directly on OpenAI and Anthropic SDKs instead of LangChain to control tool-call retries and fallbacks. |
+| **DevOps Automation:** Streamlined CI/CD pipelines on AWS EC2, driving operational excellence and reducing manual intervention. | Automated build, test, and AWS EC2 deployments with GitHub Actions, replacing manual SSH releases. |
+| **Database Optimization:** Spearheaded the optimization of mission-critical PostgreSQL queries, ensuring high-performance data retrieval and seamless scalability. | Added composite indexes and rewrote slow joins on order tables, cutting PostgreSQL query latency by 30%. |
 
 ---
 
@@ -174,7 +169,7 @@ resume-deslopper/
 │   ├── before-after.md          # Role-specific concrete rewrite examples
 │   └── regional-norms.md        # global-remote vs. local-onsite layout rules
 ├── scripts/
-│   └── slop_linter.py           # Zero-dependency Python content + structure linter
+│   └── slop_linter.py           # Zero-dependency Python slop, structure & PDF link linter
 ├── templates/
 │   ├── modern-dev.html          # Clean monochrome print-to-PDF HTML template
 │   └── jakes-clean.tex          # Minimal single-column LaTeX template
