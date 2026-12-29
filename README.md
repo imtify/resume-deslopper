@@ -57,6 +57,8 @@ Works with Claude Code, Cursor, OpenCode, and other compatible coding agents:
 ```bash
 npx skills add imtify/resume-deslopper
 ```
+> [!NOTE]
+> If you see `[SKILLS_AUDIT_SKIPPED]` due to unauthenticated GitHub API rate limits, run `gh auth login` first (or set `GITHUB_TOKEN`) to run the audit, or use the `git clone` option below.
 
 ### Option 2: Manual Install (Global Skill)
 
