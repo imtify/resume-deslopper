@@ -1,12 +1,13 @@
 # resume-deslopper
 
 [![Agent Skill](https://img.shields.io/badge/Agent_Skill-SKILL.md-111111?style=flat)](./SKILL.md)
+[![Web Prompt](https://img.shields.io/badge/Web_Chat-WEB__PROMPT.md-6f42c1?style=flat)](./WEB_PROMPT.md)
 [![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776AB?style=flat&logo=python&logoColor=white)](./scripts/slop_linter.py)
 [![Dependencies: Zero](https://img.shields.io/badge/Dependencies-Zero-2ea44f?style=flat)](./scripts/slop_linter.py)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat)](./LICENSE)
 [![GitHub Stars](https://img.shields.io/github/stars/imtify/resume-deslopper?style=flat)](https://github.com/imtify/resume-deslopper/stargazers)
 
-An open Agent Skill and zero-dependency Python linter for local AI coding agents that removes both **AI content slop** and **templated AI formatting** from software engineering resumes—while enforcing deterministic linting, hyperlink preservation, and ATS-safe export verification.
+An open Agent Skill, zero-dependency Python linter, and standalone web chat prompt that remove both **AI content slop** and **templated AI formatting** from software engineering resumes—while enforcing deterministic linting, hyperlink preservation, and ATS-safe export verification.
 
 ---
 
@@ -43,10 +44,11 @@ Real-world resume workflows fail silently in ways plain text prompts miss. `SKIL
 
 ---
 
-## Installation
+## Installation & Quick Start
 
 > [!TIP]
-> Designed for **local AI coding agents** (Claude Code, OpenCode, Cursor, Windsurf, Antigravity IDE) where `scripts/slop_linter.py` runs automatically as a deterministic gatekeeper. You can also run the Python linter standalone from any terminal.
+> **Best experience:** Use `SKILL.md` inside a local AI coding agent (Claude Code, OpenCode, Cursor, Windsurf, Antigravity IDE) where `scripts/slop_linter.py` runs automatically as a deterministic gatekeeper.
+> **Using ChatGPT, Claude.ai, or Gemini in the browser?** Jump straight to [Option 4: Web Chat Users](#option-4-web-chat-users-chatgpt--claudeai--gemini) and copy [`WEB_PROMPT.md`](./WEB_PROMPT.md).
 
 ### Option 1: One-Command Install (Agent Skills CLI)
 
@@ -94,6 +96,14 @@ cd resume-deslopper
 python scripts/slop_linter.py sample_resume.md --strict
 ```
 
+### Option 4: Web Chat Users (ChatGPT / Claude.ai / Gemini)
+
+No coding agent or local setup needed:
+
+1. Open [`WEB_PROMPT.md`](./WEB_PROMPT.md) and click the **Copy** button on the prompt block.
+2. Paste it into **ChatGPT**, **Claude.ai**, or **Gemini** (or save it as a **Custom GPT**, **Claude Project**, or **Gemini Gem**).
+3. Paste your resume text—or upload your PDF **along with your GitHub, LinkedIn, Portfolio, and Project URLs** (web chat uploads strip clickable `/URI` PDF annotations).
+
 ---
 
 ## Usage
@@ -135,16 +145,17 @@ python scripts/slop_linter.py my_resume.md --allow deterministic --max-total-wor
 Resume De-Slopper Report - sample_resume.md
 ============================================================
 Slop Score : 100/100  [AI SLOP DETECTED]
-Checked    : 137 words | 9 bullets | 20 errors | 3 warnings
+Checked    : 137 words | 9 bullets | 21 errors | 3 warnings
 ------------------------------------------------------------
 [ERROR] Line   3 | emoji-usage        | Emoji or decorative icon detected (breaks ATS & looks templated)
+[ERROR] Line   3 | placeholder-link   | Template placeholder or empty link detected: 'example.com'
 [WARN ] Line   3 | raw-url            | Raw URL in visible text ('https://github.com/alexrahman'): use anchor text or short handle
 [ERROR] Line   5 | outdated-section   | Remove outdated/non-engineering section: 'Career Objective'
 [WARN ] Line   9 | skill-rating-slop  | Subjective skill rating/bar detected: '90%'
 [ERROR] Line  14 | banned-word        | AI cliché detected: 'spearheaded'
 [ERROR] Line  16 | passive-opener     | Weak passive opener detected: 'Responsible for'
 [WARN ] Line  13 | bullet-overload    | 'Software Engineer | Acme Corp' has 7 bullets (target <= 6)
-[ERROR] Line  14 | bold-leadin-spam   | AI formatting pattern: bold 'Label:' prefix on 3 bullets outside Skills (lines 14, 15, 17)
+[ERROR] Line  14 | bold-leadin-spam   | AI formatting pattern: bold 'Label:' prefix on 3 bullets outside Skills (lines 14, 15, 16)
 ```
 
 ---
@@ -164,6 +175,7 @@ Checked    : 137 words | 9 bullets | 20 errors | 3 warnings
 ```text
 resume-deslopper/
 ├── SKILL.md                     # Core 3-pass Agent Skill workflow (content, structure & integrity gates)
+├── WEB_PROMPT.md                # Standalone 1-click copy-paste prompt for ChatGPT, Claude.ai & Gemini
 ├── references/
 │   ├── slop-patterns.md         # Banned vocabulary, linguistic & formatting AI traps
 │   ├── before-after.md          # Role-specific concrete rewrite examples
@@ -180,7 +192,7 @@ resume-deslopper/
 
 ## Contributing
 
-Found a new AI cliché, formatting pattern, or PDF/DOCX extraction edge case that slips past the checks? Open an issue or submit a PR updating `SKILL.md`, `references/slop-patterns.md`, or `scripts/slop_linter.py`.
+Found a new AI cliché, formatting pattern, or PDF/DOCX extraction edge case that slips past the checks? Open an issue or submit a PR updating `SKILL.md`, `WEB_PROMPT.md`, `references/slop-patterns.md`, or `scripts/slop_linter.py`.
 
 ## License
 
