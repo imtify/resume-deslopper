@@ -35,12 +35,12 @@ Recruiters and engineering managers spot AI-generated resumes not just by buzzwo
 
 Real-world resume workflows fail silently in ways plain text prompts miss. `SKILL.md` (`v1.2.2`) and `slop_linter.py` add pre-rewrite and post-export gates for:
 
-- **Zero-Dependency PDF Link Extraction & Parity:** Extracts clickable `/URI` annotations from PDFs (`--extract-pdf-links`, using `pypdf` if available or a pure-stdlib `zlib` fallback) and DOCX XML hyperlink relationships before rewriting, then re-verifies every clickable link in the exported PDF.
-- **Auto-Locate & Zero-URL Anchor Hard Stop:** If a PDF is pasted as an inline chat image/OCR without `/URI` data, the agent searches the workspace for the source file first. If profile anchors (`GitHub`, `LinkedIn`, `Portfolio`, `↗`) or public projects still lack URLs, it stops and asks instead of shipping dead links.
+- **Zero-Dependency PDF & DOCX Link Extraction & Parity:** Extracts clickable `/URI` annotations from PDFs (using `pypdf` if available or a pure-stdlib `zlib` fallback) and OpenXML hyperlinks + anchor labels from DOCX files (body, headers, footers, `.rels`, DrawingML, and `HYPERLINK` fields) via `--extract-links` (or `--extract-pdf-links`), automatically re-embeds them, and re-verifies every clickable link in exported PDF/DOCX files.
+- **Auto-Locate & Zero-URL Anchor Hard Stop:** If a PDF or DOCX is pasted as plain text/OCR without link metadata, the agent searches the workspace for the source file first. If profile/social anchors (`GitHub`, `LinkedIn`, `Portfolio`, `Kaggle`, `Blog`, `↗`) or public projects still lack URLs, it stops and asks instead of shipping dead links.
 - **Redirect & Tracking Unwrapper:** Detects and unwraps `google.com/url?q=...`, Outlook SafeLinks, Facebook redirects, shorteners, and `utm_*` tracking params, while catching leftover template placeholders (`example.com`, `username`, `#`).
 - **Fact, Title & Casing Parity:** Preserves exact contact info, role titles (no silent inflation), dates, degrees, certifications, verified metrics, and brand casing (`Next.js`, `FastAPI`, `C#`). Respects NDA/private projects and caps `[NEEDS METRIC]` flags.
 - **Broken Input & ATS Checks:** Catches two-column reading-order issues, broken ligatures (`fi`/`fl`), stray Private Use Area glyphs (`\uE000–\uF8FF`, `\uFFFD`), scanned/image-only PDFs, and unescaped LaTeX/HTML characters.
-- **Prompt-Injection & File Safety:** Treats resume text strictly as untrusted data (ignoring hidden/white-text instructions), writes outputs to new filenames (`<name>_deslopped.md` / `.pdf`), and cleans up temporary scratch files.
+- **Prompt-Injection & File Safety:** Treats resume text strictly as untrusted data (ignoring hidden/white-text instructions), writes outputs to new filenames (`<name>_deslopped.md` / `.pdf` / `.docx`), and cleans up temporary scratch files.
 
 ---
 
@@ -102,7 +102,7 @@ No coding agent or local setup needed:
 
 1. Open [`WEB_PROMPT.md`](./WEB_PROMPT.md) and click the **Copy** button on the prompt block.
 2. Paste it into **ChatGPT**, **Claude.ai**, or **Gemini** (or save it as a **Custom GPT**, **Claude Project**, or **Gemini Gem**).
-3. Paste your resume text—or upload your PDF **along with your GitHub, LinkedIn, Portfolio, and Project URLs** (web chat uploads strip clickable `/URI` PDF annotations).
+3. Upload your **PDF or DOCX** (or paste your resume text). If your chat has Python/code execution enabled, clickable links are extracted and re-embedded automatically; otherwise, also paste your **profile, social, publication, certification, and project URLs** (standard web uploads without code execution often strip clickable links).
 
 ---
 
@@ -111,7 +111,7 @@ No coding agent or local setup needed:
 ### With an AI Coding Agent
 
 > [!IMPORTANT]
-> **Tip for PDFs:** Pass the **local file path** (e.g., `Shift + Right-click` -> `Copy as path` on Windows) or `@mention` a PDF stored inside your open workspace folder instead of attaching it as an inline chat image. Inline chat attachments convert PDFs to screenshots/OCR and strip clickable `/URI` hyperlink annotations.
+> **Tip for PDFs & DOCX:** Pass the **local file path** (e.g., `Shift + Right-click` -> `Copy as path` on Windows) or `@mention` a PDF/DOCX stored inside your open workspace folder instead of attaching screenshots or pasting plain text, so the linter can automatically extract and preserve every clickable hyperlink.
 
 Invoke the skill in `global-remote` (default) or `local-onsite` formatting mode:
 
@@ -132,8 +132,9 @@ python scripts/slop_linter.py my_resume.md
 # Fail with exit code 1 if any ERROR exists (useful for agent loops & CI)
 python scripts/slop_linter.py my_resume.md --strict
 
-# Extract and verify clickable /URI hyperlinks inside a PDF
-python scripts/slop_linter.py my_resume.pdf --extract-pdf-links
+# Extract and verify clickable hyperlinks inside a PDF or DOCX (--extract-pdf-links also supported)
+python scripts/slop_linter.py my_resume.pdf --extract-links
+python scripts/slop_linter.py my_resume.docx --extract-links
 
 # Exempt valid domain terminology and allow 2-page length with JSON output
 python scripts/slop_linter.py my_resume.md --allow deterministic --max-total-words 1100 --json
@@ -181,7 +182,7 @@ resume-deslopper/
 │   ├── before-after.md          # Role-specific concrete rewrite examples
 │   └── regional-norms.md        # global-remote vs. local-onsite layout rules
 ├── scripts/
-│   └── slop_linter.py           # Zero-dependency Python slop, structure & PDF link linter
+│   └── slop_linter.py           # Zero-dependency Python slop, structure & PDF/DOCX link linter
 ├── templates/
 │   ├── modern-dev.html          # Clean monochrome print-to-PDF HTML template
 │   └── jakes-clean.tex          # Minimal single-column LaTeX template

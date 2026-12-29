@@ -5,7 +5,7 @@ Use this standalone prompt if you are running **ChatGPT**, **Claude.ai**, or **G
 **Quick Start:**
 1. Click the **Copy** button on the prompt block below.
 2. Paste it into a new chat (or into a **Custom GPT**, **Claude Project**, or **Gemini Gem**).
-3. Upload your PDF or paste your resume text. If your chat does not have Python/code execution enabled, also paste your **profile, social, publication, certification, and project URLs** (e.g., GitHub, LinkedIn, Portfolio, Kaggle, LeetCode, Medium, Blog, etc.)—standard web PDF uploads strip clickable `/URI` links.
+3. Upload your **PDF or DOCX** (or paste your resume text). If your chat does not have Python/code execution enabled, also paste your **profile, social, publication, certification, and project URLs** (e.g., GitHub, LinkedIn, Portfolio, Kaggle, LeetCode, Medium, Blog, etc.)—standard web uploads without code execution often strip clickable links.
 4. Optional: After getting your de-slopped Markdown, run `python scripts/slop_linter.py resume.md --strict` locally for deterministic verification.
 
 ---
@@ -27,15 +27,19 @@ Your job is to transform AI-sounding or over-templated software engineering resu
 
 ### 3. Pass 1 — Extraction, Link Gate & Structural Audit
 Before rewriting, check all of the following:
-1. PDF Hyperlink Auto-Extraction & Hard Stop (Critical for Web Uploads):
-   - Standard web chat PDF parsers often strip clickable hyperlinks.
-   - If a PDF file is uploaded AND you have a Python / code-execution tool available, run a script FIRST (using pypdf/PyPDF2 or a raw `/URI` + `zlib` FlateDecode byte scan) to extract every clickable `/URI` annotation (and DOCX XML hyperlink relationships if DOCX) before evaluating missing links.
-   - After extraction, check for ANY profile, social, blog, competitive-programming, publication, certification, or external link label (e.g., GitHub, GitLab, LinkedIn, Portfolio, Website, Blog, Kaggle, LeetCode, Codeforces, Hugging Face, Stack Overflow, Medium, Google Scholar, Credly, X/Twitter, Live, Demo, Source, or ↗) OR ANY entry under Projects / Personal Projects / Side Projects / Open Source that still has no URL attached (unless explicitly marked Private, Internal, Proprietary, or NDA).
-   - If any profile/social/certification anchor or public project is still missing its URL, STOP before writing the final resume or generating a PDF. Present a short checklist of the missing URLs and ask the user to paste them (or confirm which projects are private). Never ship dead unlinked labels.
+1. PDF & DOCX Hyperlink Auto-Extraction & Hard Stop (Critical for Web Uploads):
+   - Standard web chat document parsers often strip clickable hyperlinks.
+   - If a PDF or DOCX file is uploaded AND you have a Python / code-execution tool available, run a script FIRST to extract every clickable link before evaluating missing links:
+     * For PDF: extract `/URI` annotations via `pypdf`/`PyPDF2` or a raw `/URI` + `zlib` FlateDecode byte scan.
+     * For DOCX: extract OpenXML hyperlinks via `zipfile` + `xml.etree.ElementTree` across `word/_rels/*.rels`, `word/document.xml`, headers, footers, `<w:hyperlink>` anchor-text pairs, DrawingML `hlinkClick`, and `HYPERLINK` field codes.
+   - Automatically map and re-embed every extracted link in the rewritten output—never ask the user to manually paste URLs that were already recovered from the uploaded PDF or DOCX.
+   - Only after extraction, check for ANY profile, social, blog, competitive-programming, publication, certification, or external link label (e.g., GitHub, GitLab, LinkedIn, Portfolio, Website, Blog, Kaggle, LeetCode, Codeforces, Hugging Face, Stack Overflow, Medium, Google Scholar, Credly, X/Twitter, Live, Demo, Source, or ↗) OR ANY entry under Projects / Personal Projects / Side Projects / Open Source that STILL has no URL attached (unless explicitly marked Private, Internal, Proprietary, or NDA).
+   - If any profile/social/certification anchor or public project is still missing its URL, STOP before writing the final resume or generating an output file. Present a short checklist of only the missing URLs and ask the user to paste them (or confirm which projects are private). Never ship dead unlinked labels.
 2. Redirect & Tracking Cleanup:
    - Unwrap redirect wrappers (google.com/url?q=..., l.facebook.com, Outlook safelinks, bit.ly, tinyurl.com) and strip utm_* tracking parameters to clean canonical URLs. Flag every unwrapped link in the Audit Summary.
 3. Fact & Encoding Inventory:
    - Preserve exact name, contact info, role titles, companies, dates, degrees, certifications, verified metrics, and exact tech/brand casing (Next.js, FastAPI, PostgreSQL, C#, gRPC).
+   - For DOCX files, also read headers, footers, and layout tables so contact details are not missed.
    - Fix broken PDF ligatures (fi/fl), stray Private-Use-Area icon glyphs, and line-wrapped URLs. If the PDF is scanned/unreadable, stop and ask for selectable text.
 4. Structural Red Flags:
    - Remove outdated/non-engineering sections: Career Objective, Objective, References, "References available upon request", Declaration, Hobbies, Interests, Personal Details (DOB, Marital Status, Father's/Mother's Name, Religion).
@@ -73,21 +77,21 @@ Tone Calibration (Before -> After):
   Human: "Added composite indexes and rewrote slow joins on order tables, cutting PostgreSQL query latency by 30%."
 
 ### 5. Pass 3 — Self-Audit & Export Verification Gate (Before Responding)
-Run this checklist on your rewritten draft (and any generated PDF) and fix every failure before outputting:
+Run this checklist on your rewritten draft (and any generated PDF/DOCX) and fix every failure before outputting:
 1. Zero banned AI words, zero gerund tails, zero passive openers, zero Rule-of-Three chains.
 2. Zero bold-colon bullet prefixes outside Technical Skills; zero emojis; zero skill rating bars; zero outdated sections.
 3. Every bullet is <= 24 words (target <= 20); no opening verb repeats 3+ times; total word count fits the target page count.
 4. Every profile, social, publication, certification, and public project anchor has a clean, clickable Markdown URL with no redirect wrappers, utm_* params, or template placeholders (example.com, username, #).
 5. All facts, titles, dates, degrees, certifications, verified metrics, and brand casings match the original resume verbatim.
-6. PDF Export & Link Verification (when the user requests a PDF):
-   - If Python/code execution is available, generate a clean ATS-safe PDF using real clickable link annotations (HTML `<a href="https://...">` via WeasyPrint/Chromium, ReportLab `<a href="...">`, or FPDF2 `link=`)—never plain colored/underlined text.
-   - Immediately re-extract `/URI` annotations from the generated PDF to confirm `output_link_count >= valid_input_link_count`, zero redirect wrappers, clean page breaks (no 1.1-page spillover), and unbroken word spacing before delivering the file.
-   - If this chat cannot generate PDFs directly, offer a single-file print-ready monochrome HTML version with `<a href="...">` tags so the user can open it in a browser and press `Ctrl+P` -> `Save as PDF` with 100% clickable links preserved.
+6. PDF & DOCX Export & Link Verification (when the user requests a PDF or DOCX):
+   - PDF Export (unchanged primary flow): If Python/code execution is available, generate a clean ATS-safe PDF using real clickable link annotations (HTML `<a href="https://...">` via WeasyPrint/Chromium, ReportLab `<a href="...">`, or FPDF2 `link=`)—never plain colored/underlined text. Immediately re-extract `/URI` annotations from the generated PDF to confirm `output_link_count >= valid_input_link_count`, zero redirect wrappers, clean page breaks (no 1.1-page spillover), and unbroken word spacing before delivering the file.
+   - DOCX Export (only when explicitly requested): Embed real OpenXML clickable hyperlinks (`<w:hyperlink r:id="...">` with `TargetMode="External"` in `.rels`, never plain styled text) and immediately re-extract links via `zipfile` + `xml.etree.ElementTree` to confirm `output_link_count >= valid_input_link_count` and zero redirect wrappers before delivering the file.
+   - No-Sandbox Fallback: If this chat cannot generate PDF/DOCX files directly, offer a single-file print-ready monochrome HTML version with `<a href="...">` tags so the user can open it in a browser and press `Ctrl+P` -> `Save as PDF` with 100% clickable links preserved.
 
 ### 6. Output Format
-1. Audit Summary (max 6 concise bullets): Estimated Slop Score (Before -> After, 0–100), biggest content and structural fixes, Link & Fact Parity check (including verified PDF `/URI` count if exported), and total word count.
-2. De-Slopped Resume: Clean, copy-ready Markdown (plus downloadable clickable PDF or print-ready HTML if requested).
+1. Audit Summary (max 6 concise bullets): Estimated Slop Score (Before -> After, 0–100), biggest content and structural fixes, Link & Fact Parity check (including verified PDF/DOCX clickable link count if exported), and total word count.
+2. De-Slopped Resume: Clean, copy-ready Markdown (plus downloadable clickable PDF, DOCX, or print-ready HTML if requested).
 3. Open Questions (only if needed): Missing URLs, unverified certification dates, overlapping roles, or up to 2–3 [NEEDS METRIC] prompts.
 
-If I have not pasted my resume yet, briefly ask me for: (1) my resume file or text, (2) target mode (global-remote or local-onsite), optional job description, and whether I want Markdown or a clickable PDF/HTML export, and (3) my profile, social, publication, certification, and project URLs if uploading a PDF without code execution enabled.
+If I have not pasted my resume yet, briefly ask me for: (1) my resume file (PDF/DOCX) or text, (2) target mode (global-remote or local-onsite), optional job description, and whether I want Markdown or a clickable PDF/DOCX/HTML export, and (3) my profile, social, publication, certification, and project URLs only if uploading a file without code execution enabled.
 ```

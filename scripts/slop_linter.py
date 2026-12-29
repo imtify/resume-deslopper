@@ -18,13 +18,14 @@ Checks linguistic AI slop, structural/formatting tells, AND link/encoding integr
 - Leftover template placeholder URLs (example.com, username, #)
 - Skill self-ratings / progress bars (90%, 4/5, stars)
 - Bullet word caps, bullet density per role (resets on ### & bold role headers), total words
-- Zero-dependency PDF /URI link extraction with redirect-wrapper detection (--extract-pdf-links)
+- Zero-dependency PDF /URI & DOCX OpenXML link extraction with redirect detection (--extract-links)
 
 Usage:
     python scripts/slop_linter.py resume.md
     python scripts/slop_linter.py resume.md --strict --json
     python scripts/slop_linter.py resume.md --allow deterministic
-    python scripts/slop_linter.py resume.pdf --extract-pdf-links
+    python scripts/slop_linter.py resume.pdf --extract-links
+    python scripts/slop_linter.py resume.docx --extract-links
 """
 
 from __future__ import annotations
@@ -33,6 +34,8 @@ import argparse
 import json
 import re
 import sys
+import xml.etree.ElementTree as ET
+import zipfile
 import zlib
 from collections import Counter
 from dataclasses import asdict, dataclass
@@ -414,6 +417,234 @@ def extract_pdf_links(filepath: Path) -> dict:
         "method": method,
         "count": len(links),
         "links": links,
+        "redirect_warnings": redirect_warnings,
+    }
+
+
+
+DOCX_MAX_XML_BYTES = 20 * 1024 * 1024  # 20 MB safety cap per XML member
+_DOCX_FIELD_HYPERLINK_RE = re.compile(
+    r'HYPERLINK\s+(?:\\[a-zA-Z]\s+(?:"[^"]*"|\S+)\s+)*"([^"]+)"',
+    re.IGNORECASE,
+)
+
+
+def _local_tag(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1] if "}" in tag else tag
+
+
+def _rel_target_xml_part(rels_path: str) -> str:
+    """Map e.g. 'word/_rels/document.xml.rels' -> 'word/document.xml'."""
+    parts = rels_path.split("/")
+    if len(parts) >= 3 and parts[-2] == "_rels" and parts[-1].endswith(".rels"):
+        return "/".join(parts[:-2] + [parts[-1][:-5]])
+    return ""
+
+
+def extract_docx_links(filepath: Path) -> dict:
+    """
+    Extract clickable hyperlinks from a .docx file using Python stdlib only
+    (zipfile + xml.etree.ElementTree). Reads main body, headers, footers, footnotes,
+    and comments via OpenXML relationships (.rels), <w:hyperlink>, DrawingML hlinkClick,
+    and legacy Word HYPERLINK field codes, preserving visible anchor labels when present.
+    """
+    links: list[str] = []
+    seen_links: set[str] = set()
+    link_map: list[dict[str, str]] = []
+    seen_pairs: set[tuple[str, str]] = set()
+    method = "stdlib-docx-xml"
+
+    def add_link(raw_uri: str, label: str = "", source: str = "") -> None:
+        uri = raw_uri.strip()
+        if not uri or uri.startswith("#"):
+            return
+        if uri not in seen_links:
+            seen_links.add(uri)
+            links.append(uri)
+        clean_label = re.sub(r"\s+", " ", label).strip()
+        pair_key = (uri, clean_label)
+        if pair_key not in seen_pairs:
+            seen_pairs.add(pair_key)
+            entry: dict[str, str] = {"url": uri}
+            if clean_label:
+                entry["label"] = clean_label
+            if source:
+                entry["source"] = source
+            link_map.append(entry)
+
+    try:
+        with zipfile.ZipFile(filepath, "r") as zf:
+            names = set(zf.namelist())
+            rels_files = sorted(
+                n
+                for n in names
+                if n.startswith("word/_rels/") and n.endswith(".rels")
+            )
+
+            # 1. Read every hyperlink relationship from word/_rels/*.rels
+            part_rels_maps: dict[str, dict[str, str]] = {}
+            for rels_name in rels_files:
+                info = zf.getinfo(rels_name)
+                if info.file_size > DOCX_MAX_XML_BYTES:
+                    continue
+                try:
+                    root = ET.fromstring(zf.read(rels_name))
+                except ET.ParseError:
+                    continue
+
+                part_path = _rel_target_xml_part(rels_name)
+                rid_to_url: dict[str, str] = {}
+                for elem in root:
+                    if _local_tag(elem.tag) != "Relationship":
+                        continue
+                    rel_type = elem.attrib.get("Type", "")
+                    target_mode = elem.attrib.get("TargetMode", "")
+                    target = elem.attrib.get("Target", "").strip()
+                    rid = elem.attrib.get("Id", "").strip()
+                    if (
+                        rel_type.endswith("/hyperlink")
+                        and target
+                        and not target.startswith("#")
+                        and (
+                            target_mode.lower() == "external"
+                            or re.match(r"^(?:https?://|mailto:|tel:|www\.)", target, re.IGNORECASE)
+                        )
+                    ):
+                        if rid:
+                            rid_to_url[rid] = target
+                if rid_to_url:
+                    part_rels_maps[part_path or rels_name] = rid_to_url
+
+            # 2. Scan word/*.xml parts (document, headers, footers, footnotes, endnotes, comments)
+            #    to capture visible text for <w:hyperlink>, DrawingML hlinkClick, and
+            #    legacy HYPERLINK field codes.
+            xml_parts = sorted(
+                n
+                for n in names
+                if n.startswith("word/")
+                and n.endswith(".xml")
+                and "/_rels/" not in n
+                and (
+                    n == "word/document.xml"
+                    or re.match(r"^word/(?:header|footer|footnotes|endnotes|comments)\d*\.xml$", n)
+                )
+            )
+
+            matched_rids: dict[str, set[str]] = {}
+            for part_path in xml_parts:
+                info = zf.getinfo(part_path)
+                if info.file_size > DOCX_MAX_XML_BYTES:
+                    continue
+                try:
+                    root = ET.fromstring(zf.read(part_path))
+                except ET.ParseError:
+                    continue
+
+                rid_to_url = part_rels_maps.get(part_path, {})
+                used_rids = matched_rids.setdefault(part_path, set())
+
+                # Walk elements for <w:hyperlink>, <a:hlinkClick>, and <w:fldSimple>
+                for elem in root.iter():
+                    tag = _local_tag(elem.tag)
+                    if tag == "hyperlink":
+                        rid = ""
+                        for attr_k, attr_v in elem.attrib.items():
+                            if _local_tag(attr_k) == "id":
+                                rid = attr_v
+                                break
+                        if rid and rid in rid_to_url:
+                            used_rids.add(rid)
+                            text_chunks = [
+                                t.text
+                                for t in elem.iter()
+                                if _local_tag(t.tag) == "t" and t.text
+                            ]
+                            add_link(rid_to_url[rid], "".join(text_chunks), part_path)
+                    elif tag == "hlinkClick":
+                        rid = ""
+                        for attr_k, attr_v in elem.attrib.items():
+                            if _local_tag(attr_k) == "id":
+                                rid = attr_v
+                                break
+                        if rid and rid in rid_to_url:
+                            used_rids.add(rid)
+                            tooltip = elem.attrib.get("tooltip", "")
+                            add_link(rid_to_url[rid], tooltip, part_path)
+                    elif tag == "fldSimple":
+                        instr = ""
+                        for attr_k, attr_v in elem.attrib.items():
+                            if _local_tag(attr_k) == "instr":
+                                instr = attr_v
+                                break
+                        m = _DOCX_FIELD_HYPERLINK_RE.search(instr)
+                        if m:
+                            text_chunks = [
+                                t.text
+                                for t in elem.iter()
+                                if _local_tag(t.tag) == "t" and t.text
+                            ]
+                            add_link(m.group(1), "".join(text_chunks), part_path)
+
+                # Handle multi-run complex fields: fldChar begin -> instrText HYPERLINK -> separate -> text -> end
+                in_field = False
+                in_display = False
+                instr_buf: list[str] = []
+                disp_buf: list[str] = []
+                for elem in root.iter():
+                    tag = _local_tag(elem.tag)
+                    if tag == "fldChar":
+                        fld_type = ""
+                        for attr_k, attr_v in elem.attrib.items():
+                            if _local_tag(attr_k) == "fldCharType":
+                                fld_type = attr_v.lower()
+                                break
+                        if fld_type == "begin":
+                            in_field = True
+                            in_display = False
+                            instr_buf = []
+                            disp_buf = []
+                        elif fld_type == "separate" and in_field:
+                            in_display = True
+                        elif fld_type == "end" and in_field:
+                            m = _DOCX_FIELD_HYPERLINK_RE.search("".join(instr_buf))
+                            if m:
+                                add_link(m.group(1), "".join(disp_buf), part_path)
+                            in_field = False
+                            in_display = False
+                            instr_buf = []
+                            disp_buf = []
+                    elif tag == "instrText" and in_field and not in_display and elem.text:
+                        instr_buf.append(elem.text)
+                    elif tag == "t" and in_field and in_display and elem.text:
+                        disp_buf.append(elem.text)
+
+            # 3. Include any remaining external hyperlink relationships not matched above
+            for part_path, rid_to_url in part_rels_maps.items():
+                used = matched_rids.get(part_path, set())
+                for rid, url in rid_to_url.items():
+                    if rid not in used:
+                        add_link(url, "", part_path)
+    except zipfile.BadZipFile:
+        return {
+            "file": filepath.name,
+            "method": method,
+            "count": 0,
+            "links": [],
+            "link_map": [],
+            "redirect_warnings": [],
+            "error": "Not a valid .docx archive (corrupted file, password-protected, or legacy .doc format).",
+        }
+
+    redirect_warnings = [
+        info for uri in links if (info := inspect_redirect_url(uri)) is not None
+    ]
+
+    return {
+        "file": filepath.name,
+        "method": method,
+        "count": len(links),
+        "links": links,
+        "link_map": link_map,
         "redirect_warnings": redirect_warnings,
     }
 
@@ -997,16 +1228,53 @@ def print_pdf_links_report(result: dict) -> None:
                 print(f"         -> Clean URL: {w['suggested']}")
 
 
+
+def print_docx_links_report(result: dict) -> None:
+    print(f"\nDOCX Hyperlink Inventory - {result['file']} ({result['method']})")
+    print("=" * 60)
+    if result.get("error"):
+        print(f"  [ERROR] {result['error']}")
+        return
+    print(f"Found {result['count']} clickable link(s):")
+    if not result["links"]:
+        print("  (none found)")
+        return
+    link_map = result.get("link_map") or []
+    if link_map:
+        for i, item in enumerate(link_map, start=1):
+            label = item.get("label")
+            url = item["url"]
+            if label and label != url:
+                print(f"  {i}. [{label}] -> {url}")
+            else:
+                print(f"  {i}. {url}")
+    else:
+        for i, uri in enumerate(result["links"], start=1):
+            print(f"  {i}. {uri}")
+
+    if result["redirect_warnings"]:
+        print("\nRedirect / Tracking URLs Detected:")
+        for w in result["redirect_warnings"]:
+            print(f"  [WARN] {w['reason']}: {w['raw']}")
+            if w["suggested"]:
+                print(f"         -> Clean URL: {w['suggested']}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Lint a Markdown/text resume for AI-slop, structure, and link integrity, "
-        "or extract clickable /URI links from a PDF."
+        "or extract clickable hyperlinks from a PDF or DOCX file."
     )
-    parser.add_argument("file", type=Path, help="Path to resume (.md, .txt, or .pdf)")
+    parser.add_argument("file", type=Path, help="Path to resume (.md, .txt, .pdf, or .docx)")
+    parser.add_argument(
+        "--extract-links",
+        action="store_true",
+        help="Extract clickable hyperlinks from a PDF or DOCX file instead of linting text",
+    )
     parser.add_argument(
         "--extract-pdf-links",
         action="store_true",
-        help="Extract clickable /URI hyperlinks from a PDF file instead of linting text",
+        help="Alias for --extract-links on PDF files (kept for backwards compatibility)",
     )
     parser.add_argument(
         "--max-words", type=int, default=24, help="Hard word cap per bullet (default: 24)"
@@ -1043,7 +1311,16 @@ def main() -> int:
         print(f"Error: File not found: {args.file}", file=sys.stderr)
         return 2
 
-    if args.extract_pdf_links or args.file.suffix.lower() == ".pdf":
+    suffix = args.file.suffix.lower()
+    if suffix == ".docx":
+        docx_result = extract_docx_links(args.file)
+        if args.json:
+            print(json.dumps(docx_result, indent=2))
+        else:
+            print_docx_links_report(docx_result)
+        return 2 if docx_result.get("error") else 0
+
+    if args.extract_links or args.extract_pdf_links or suffix == ".pdf":
         pdf_result = extract_pdf_links(args.file)
         if args.json:
             print(json.dumps(pdf_result, indent=2))
