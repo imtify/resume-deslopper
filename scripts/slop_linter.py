@@ -1,24 +1,24 @@
 #!/usr/bin/env python3
 """
-Deterministic AI-Slop, Structure & Link-Integrity Linter for Engineering Resumes (v1.2.1).
+Deterministic AI-Slop, Structure & Link-Integrity Linter for Engineering Resumes (v1.2.2).
 Zero external dependencies (Python 3.9+ stdlib only).
 
 Checks linguistic AI slop, structural/formatting tells, AND link/encoding integrity:
-  - Banned AI buzzwords & inflated verbs (supports --allow & inline <!-- slop-ignore -->)
-  - Trailing gerund clauses (", ensuring...", ", enabling...")
-  - Rule-of-Three abstract noun chains
-  - Bold lead-in bullet spam ("- **Topic:** ...") outside Skills
-  - Passive/weak bullet openers ("Responsible for", "Worked on", ...)
-  - Outdated/non-engineering sections (Career Objective, Declaration, References, etc.)
-  - Emoji / decorative icon clutter & stray PDF Private-Use-Area glyphs
-  - Raw bare URLs (https://...) in visible text
-  - Unlinked anchor labels (GitHub, LinkedIn, Portfolio, Live Demo, ↗ without a link)
-  - Unlinked personal/open-source project entries (warns unless marked Private/NDA)
-  - Redirect wrappers & tracking URLs (google.com/url?q=, safelinks, bit.ly, utm_*)
-  - Leftover template placeholder URLs (example.com, username, #)
-  - Skill self-ratings / progress bars (90%, 4/5, stars)
-  - Bullet word caps, bullet density per role (resets on ### & bold role headers), total words
-  - Zero-dependency PDF /URI link extraction with redirect-wrapper detection (--extract-pdf-links)
+- Banned AI buzzwords & inflated verbs (supports --allow & inline <!-- slop-ignore -->)
+- Trailing gerund clauses (", ensuring...", ", enabling...")
+- Rule-of-Three abstract noun chains
+- Bold lead-in bullet spam ("- **Topic:** ...") outside Skills
+- Passive/weak bullet openers ("Responsible for", "Worked on", ...)
+- Outdated/non-engineering sections (Career Objective, Declaration, References, etc.)
+- Emoji / decorative icon clutter & stray PDF Private-Use-Area glyphs
+- Raw bare URLs (https://...) in visible text
+- Unlinked anchor labels (GitHub, LinkedIn, Portfolio, Live Demo, ↗ without a link)
+- Unlinked personal/open-source project entries (warns unless marked Private/NDA)
+- Redirect wrappers & tracking URLs (google.com/url?q=, safelinks, bit.ly, utm_*)
+- Leftover template placeholder URLs (example.com, username, #)
+- Skill self-ratings / progress bars (90%, 4/5, stars)
+- Bullet word caps, bullet density per role (resets on ### & bold role headers), total words
+- Zero-dependency PDF /URI link extraction with redirect-wrapper detection (--extract-pdf-links)
 
 Usage:
     python scripts/slop_linter.py resume.md
@@ -122,6 +122,16 @@ SHORT_HANDLE_RE = re.compile(
     r"\b(?:github\.com|linkedin\.com|gitlab\.com|bitbucket\.org)/\S+", re.IGNORECASE
 )
 
+# Matches labeled valid links such as "**Portfolio:** [imtiaz.dev](https://...)" or "GitHub: github.com/user"
+LABELED_VALID_LINK_RE = re.compile(
+    r"\b(?:GitHub|LinkedIn|Portfolio|Website|Live\s+Demo)\b"
+    r"\s*[*_`]*\s*[:\-–—]\s*[*_`]*\s*"
+    r"(?:\[[^\]]+\]\((?:https?://|mailto:|tel:)[^)\s]+\)|"
+    r"(?:github\.com|linkedin\.com|gitlab\.com|bitbucket\.org)/\S+|"
+    r"https?://[^\s)\]>\"']+)",
+    re.IGNORECASE,
+)
+
 SECTION_NAMES_RE = re.compile(
     r"\b(?:summary|profile|experience|work\s+history|employment|projects|"
     r"personal\s+projects|side\s+projects|open\s+source|"
@@ -217,6 +227,18 @@ class Issue:
     excerpt: str
 
 
+@dataclass
+class EntryState:
+    title: str = ""
+    line: int = 0
+    bullets: int = 0
+    is_project_item: bool = False
+    has_link: bool = False
+    is_private: bool = False
+    ignore: bool = False
+    unlinked_anchor: bool = False
+
+
 def strip_markdown(text: str) -> str:
     """Remove HTML comments, Markdown link targets, and inline emphasis."""
     text = HTML_COMMENT_RE.sub("", text)
@@ -255,12 +277,8 @@ def inspect_redirect_url(uri: str) -> dict | None:
             suggested = unquote(target)
             reason = "Facebook redirect wrapper"
     elif any(k.lower().startswith("utm_") for k in qs):
-        clean_qs = {
-            k: v for k, v in qs.items() if not k.lower().startswith("utm_")
-        }
-        suggested = urlunparse(
-            parsed._replace(query=urlencode(clean_qs, doseq=True))
-        )
+        clean_qs = {k: v for k, v in qs.items() if not k.lower().startswith("utm_")}
+        suggested = urlunparse(parsed._replace(query=urlencode(clean_qs, doseq=True)))
         reason = "tracking query parameters (utm_*)"
 
     # Strip any remaining utm_* from unwrapped target too
@@ -268,12 +286,8 @@ def inspect_redirect_url(uri: str) -> dict | None:
         sp = urlparse(suggested)
         sqs = parse_qs(sp.query, keep_blank_values=False)
         if any(k.lower().startswith("utm_") for k in sqs):
-            clean_sqs = {
-                k: v for k, v in sqs.items() if not k.lower().startswith("utm_")
-            }
-            suggested = urlunparse(
-                sp._replace(query=urlencode(clean_sqs, doseq=True))
-            )
+            clean_sqs = {k: v for k, v in sqs.items() if not k.lower().startswith("utm_")}
+            suggested = urlunparse(sp._replace(query=urlencode(clean_sqs, doseq=True)))
 
     return {
         "raw": uri,
@@ -374,6 +388,50 @@ def extract_pdf_links(filepath: Path) -> dict:
     }
 
 
+def _is_projects_section(section_name: str) -> bool:
+    return bool(
+        PROJECTS_SECTION_RE.search(section_name)
+        and not EXPERIENCE_SECTION_RE.search(section_name)
+    )
+
+
+def _flush_entry(entry: EntryState, max_bullets_per_role: int, issues: list[Issue]) -> None:
+    if entry.bullets > max_bullets_per_role:
+        issues.append(
+            Issue(
+                line=entry.line,
+                severity="WARN",
+                rule="bullet-overload",
+                message=(
+                    f"'{entry.title}' has {entry.bullets} bullets "
+                    f"(target <= {max_bullets_per_role})"
+                ),
+                points=5,
+                excerpt=entry.title[:90],
+            )
+        )
+    if (
+        entry.is_project_item
+        and not entry.ignore
+        and not entry.has_link
+        and not entry.is_private
+        and not entry.unlinked_anchor
+    ):
+        issues.append(
+            Issue(
+                line=entry.line,
+                severity="WARN",
+                rule="unlinked-project",
+                message=(
+                    f"Project '{entry.title}' has no URL: "
+                    "add a live/repo link or mark as Private/NDA"
+                ),
+                points=4,
+                excerpt=entry.title[:90],
+            )
+        )
+
+
 def lint_resume(
     content: str,
     max_words: int = 24,
@@ -390,78 +448,21 @@ def lint_resume(
 
     exempt = {w.strip().lower() for w in (allowed_words or set()) if w.strip()}
     active_banned = tuple(w for w in BANNED_WORDS if w not in exempt)
+    banned_re = (
+        re.compile(
+            r"\b(?:" + "|".join(re.escape(w) for w in active_banned) + r")\b",
+            re.IGNORECASE,
+        )
+        if active_banned
+        else None
+    )
 
     in_header = True
     current_section = ""
-    current_entry_title = ""
-    current_entry_line = 0
-    current_entry_bullets = 0
-    current_entry_is_project_item = False
-    current_entry_has_link = False
-    current_entry_is_private = False
-    current_entry_ignore = False
-    current_entry_unlinked_anchor = False
+    entry = EntryState()
     bold_leadin_lines: list[int] = []
 
-    def is_projects_section(section_name: str) -> bool:
-        return bool(
-            PROJECTS_SECTION_RE.search(section_name)
-            and not EXPERIENCE_SECTION_RE.search(section_name)
-        )
-
-    def flush_entry() -> None:
-        if current_entry_bullets > max_bullets_per_role:
-            issues.append(
-                Issue(
-                    line=current_entry_line,
-                    severity="WARN",
-                    rule="bullet-overload",
-                    message=(
-                        f"'{current_entry_title}' has {current_entry_bullets} bullets "
-                        f"(target <= {max_bullets_per_role})"
-                    ),
-                    points=5,
-                    excerpt=current_entry_title[:90],
-                )
-            )
-        if (
-            current_entry_is_project_item
-            and not current_entry_ignore
-            and not current_entry_has_link
-            and not current_entry_is_private
-            and not current_entry_unlinked_anchor
-        ):
-            issues.append(
-                Issue(
-                    line=current_entry_line,
-                    severity="WARN",
-                    rule="unlinked-project",
-                    message=(
-                        f"Project '{current_entry_title}' has no URL: "
-                        "add a live/repo link or mark as Private/NDA"
-                    ),
-                    points=4,
-                    excerpt=current_entry_title[:90],
-                )
-            )
-
-    def reset_entry(title: str, line_no: int, is_project_item: bool, ignore: bool) -> None:
-        nonlocal current_entry_title, current_entry_line, current_entry_bullets
-        nonlocal current_entry_is_project_item, current_entry_has_link
-        nonlocal current_entry_is_private, current_entry_ignore
-        nonlocal current_entry_unlinked_anchor
-        current_entry_title = title
-        current_entry_line = line_no
-        current_entry_bullets = 0
-        current_entry_is_project_item = is_project_item
-        current_entry_has_link = False
-        current_entry_is_private = False
-        current_entry_ignore = ignore
-        current_entry_unlinked_anchor = False
-
-    lines = content.splitlines()
-
-    for idx, raw_line in enumerate(lines, start=1):
+    for idx, raw_line in enumerate(content.splitlines(), start=1):
         ignore_line = bool(SLOP_IGNORE_RE.search(raw_line))
         raw_no_comment = HTML_COMMENT_RE.sub("", raw_line)
         clean_line = strip_markdown(raw_no_comment)
@@ -476,7 +477,7 @@ def lint_resume(
         heading_match = HEADING_RE.match(raw_no_comment.strip())
         bullet_match = BULLET_PREFIX_RE.match(raw_no_comment)
         in_skills = bool(SKILLS_SECTION_RE.search(current_section))
-        in_projects = is_projects_section(current_section)
+        in_projects = _is_projects_section(current_section)
         is_bold_entry_header = False
 
         if heading_match:
@@ -484,21 +485,21 @@ def lint_resume(
             heading_text = strip_markdown(heading_match.group(2)).strip()
             heading_plain = EMOJI_RE.sub("", heading_text).strip()
 
-            flush_entry()
+            _flush_entry(entry, max_bullets_per_role, issues)
 
             if level == 2 or (level == 1 and SECTION_NAMES_RE.search(heading_plain)):
                 in_header = False
                 current_section = heading_plain
                 in_skills = bool(SKILLS_SECTION_RE.search(current_section))
-                in_projects = is_projects_section(current_section)
-                reset_entry(heading_plain, idx, is_project_item=False, ignore=ignore_line)
+                in_projects = _is_projects_section(current_section)
+                entry = EntryState(title=heading_plain, line=idx, ignore=ignore_line)
             elif level == 1:
-                reset_entry(heading_plain, idx, is_project_item=False, ignore=ignore_line)
+                entry = EntryState(title=heading_plain, line=idx, ignore=ignore_line)
             else:
                 in_header = False
-                reset_entry(
-                    heading_plain,
-                    idx,
+                entry = EntryState(
+                    title=heading_plain,
+                    line=idx,
                     is_project_item=in_projects,
                     ignore=ignore_line,
                 )
@@ -520,26 +521,25 @@ def lint_resume(
             and not in_header
             and BOLD_ENTRY_HEADER_RE.match(raw_no_comment.strip())
         ):
-            # Reset per-role/project tracking on bold or linked entry headers
             is_bold_entry_header = True
-            flush_entry()
-            reset_entry(
-                clean_line[:80],
-                idx,
+            _flush_entry(entry, max_bullets_per_role, issues)
+            entry = EntryState(
+                title=clean_line[:80],
+                line=idx,
                 is_project_item=in_projects,
                 ignore=ignore_line,
             )
 
         # Track whether the active project entry contains a URL or Private/NDA marker
-        if current_entry_is_project_item:
+        if entry.is_project_item:
             if (
                 MD_VALID_LINK_RE.search(raw_no_comment)
                 or SHORT_HANDLE_RE.search(raw_no_comment)
                 or RAW_URL_RE.search(raw_no_comment)
             ):
-                current_entry_has_link = True
+                entry.has_link = True
             if PRIVATE_PROJECT_RE.search(clean_line):
-                current_entry_is_private = True
+                entry.is_private = True
 
         if ignore_line:
             continue
@@ -618,13 +618,14 @@ def lint_resume(
                     )
                 )
 
-        # Check unlinked anchors (dropped hyperlinks from PDF extraction)
-        unlinked_text = MD_VALID_LINK_RE.sub("", raw_no_comment)
+        # Check unlinked anchors (strip labeled valid links first to avoid false positives)
+        unlinked_text = LABELED_VALID_LINK_RE.sub("", raw_no_comment)
+        unlinked_text = MD_VALID_LINK_RE.sub("", unlinked_text)
         unlinked_text = SHORT_HANDLE_RE.sub("", unlinked_text)
         unlinked_text = RAW_URL_RE.sub("", unlinked_text)
         if "↗" in unlinked_text:
-            if idx == current_entry_line:
-                current_entry_unlinked_anchor = True
+            if idx == entry.line:
+                entry.unlinked_anchor = True
             issues.append(
                 Issue(
                     line=idx,
@@ -643,10 +644,9 @@ def lint_resume(
                 or any(sep in clean_line for sep in ("|", "·", "•"))
             )
             if is_link_context and not bullet_match:
-                unlinked_kw = UNLINKED_KEYWORD_RE.search(unlinked_text)
-                if unlinked_kw:
-                    if idx == current_entry_line:
-                        current_entry_unlinked_anchor = True
+                for unlinked_kw in UNLINKED_KEYWORD_RE.finditer(unlinked_text):
+                    if idx == entry.line:
+                        entry.unlinked_anchor = True
                     issues.append(
                         Issue(
                             line=idx,
@@ -693,19 +693,23 @@ def lint_resume(
                     )
                 )
 
-        # Check banned AI words across the entire document
-        for word in active_banned:
-            if re.search(rf"\b{re.escape(word)}\b", clean_line, re.IGNORECASE):
-                issues.append(
-                    Issue(
-                        line=idx,
-                        severity="ERROR",
-                        rule="banned-word",
-                        message=f"AI cliché detected: '{word}'",
-                        points=10,
-                        excerpt=clean_line[:90],
+        # Check banned AI words across the entire document (single pre-compiled regex)
+        if banned_re is not None:
+            seen_banned: set[str] = set()
+            for match in banned_re.finditer(clean_line):
+                word = match.group(0).lower()
+                if word not in seen_banned:
+                    seen_banned.add(word)
+                    issues.append(
+                        Issue(
+                            line=idx,
+                            severity="ERROR",
+                            rule="banned-word",
+                            message=f"AI cliché detected: '{word}'",
+                            points=10,
+                            excerpt=clean_line[:90],
+                        )
                     )
-                )
 
         # Check Rule-of-Three abstract chains
         triad = RULE_OF_THREE_RE.search(clean_line)
@@ -727,7 +731,7 @@ def lint_resume(
 
         bullet_count += 1
         if not in_skills:
-            current_entry_bullets += 1
+            entry.bullets += 1
 
         # Bold lead-in bullet formatting check (outside Skills section)
         has_bold_leadin = bool(not in_skills and BOLD_LEADIN_RE.match(raw_no_comment))
@@ -807,7 +811,7 @@ def lint_resume(
             bullet_em_dashes += 1
 
     # Flush final role/project entry checks
-    flush_entry()
+    _flush_entry(entry, max_bullets_per_role, issues)
 
     # Flag bold lead-in colon spam (2+ bullets outside Skills is a classic AI fingerprint)
     if len(bold_leadin_lines) >= 2:
