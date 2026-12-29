@@ -12,7 +12,7 @@ Checks linguistic AI slop, structural/formatting tells, AND link/encoding integr
 - Outdated/non-engineering sections (Career Objective, Declaration, References, etc.)
 - Emoji / decorative icon clutter & stray PDF Private-Use-Area glyphs
 - Raw bare URLs (https://...) in visible text
-- Unlinked anchor labels (GitHub, LinkedIn, Portfolio, Kaggle, LeetCode, Blog, Live Demo, ↗, etc.)
+- Unlinked anchor labels (GitHub, LinkedIn, Portfolio, Kaggle, LeetCode, etc., or ↗ without a link)
 - Unlinked personal/open-source project entries (warns unless marked Private/NDA)
 - Redirect wrappers & tracking URLs (google.com/url?q=, safelinks, bit.ly, utm_*)
 - Leftover template placeholder URLs (example.com, username, #)
@@ -119,30 +119,40 @@ SLOP_IGNORE_RE = re.compile(r"<!--\s*slop-ignore\s*-->", re.IGNORECASE)
 MD_STYLE_RE = re.compile(r"[`*_~]+")
 RAW_URL_RE = re.compile(r"https?://[^\s)\]>\"']+", re.IGNORECASE)
 
+# Common profile, social, blog, competitive-programming, publication & certification domains
+SHORT_HANDLE_DOMAINS = (
+    r"github\.com|linkedin\.com|gitlab\.com|bitbucket\.org|"
+    r"kaggle\.com|leetcode\.com|codeforces\.com|hackerrank\.com|"
+    r"huggingface\.co|stackoverflow\.com|medium\.com|dev\.to|"
+    r"hashnode\.dev|substack\.com|x\.com|twitter\.com|"
+    r"scholar\.google\.com|orcid\.org|credly\.com|"
+    r"npmjs\.com|pypi\.org|behance\.net|dribbble\.com"
+)
+
 SHORT_HANDLE_RE = re.compile(
-    r"\b(?:github\.com|gitlab\.com|bitbucket\.org|linkedin\.com|"
-    r"kaggle\.com|leetcode\.com|codeforces\.com|huggingface\.co|"
-    r"stackoverflow\.com|medium\.com|dev\.to|x\.com|twitter\.com)/\S+",
-    re.IGNORECASE,
+    rf"\b(?:{SHORT_HANDLE_DOMAINS})/\S+", re.IGNORECASE
 )
 
 # Matches labeled valid links such as "**Portfolio:** [imtiaz.dev](https://...)" or "Kaggle: kaggle.com/user"
+_ALL_PROFILE_LABELS = (
+    r"GitHub|GitLab|Bitbucket|LinkedIn|Portfolio|Website|Live\s+Demo|"
+    r"Kaggle|LeetCode|Codeforces|HackerRank|Stack\s+Overflow|"
+    r"Google\s+Scholar|ORCID|Credly|Substack|Hashnode|Behance|Dribbble|"
+    r"Medium|Blog|Hugging\s+Face|X/Twitter|Twitter|Dev\.to"
+)
+
 LABELED_VALID_LINK_RE = re.compile(
-    r"\b(?:GitHub|GitLab|Bitbucket|LinkedIn|Portfolio|Website|Blog|Live\s+Demo|"
-    r"Kaggle|LeetCode|Codeforces|Hugging\s*Face|Stack\s+Overflow|Medium|"
-    r"Google\s+Scholar|Credly|Twitter|X)\b"
+    rf"\b(?:{_ALL_PROFILE_LABELS})\b"
     r"\s*[*_`]*\s*[:\-–—]\s*[*_`]*\s*"
-    r"(?:\[[^\]]+\]\((?:https?://|mailto:|tel:)[^)\s]+\)|"
-    r"(?:github\.com|gitlab\.com|bitbucket\.org|linkedin\.com|"
-    r"kaggle\.com|leetcode\.com|codeforces\.com|huggingface\.co|"
-    r"stackoverflow\.com|medium\.com|dev\.to|x\.com|twitter\.com)/\S+|"
+    rf"(?:\[[^\]]+\]\((?:https?://|mailto:|tel:)[^)\s]+\)|"
+    rf"(?:{SHORT_HANDLE_DOMAINS})/\S+|"
     r"https?://[^\s)\]>\"']+)",
     re.IGNORECASE,
 )
 
 SECTION_NAMES_RE = re.compile(
     r"\b(?:summary|profile|experience|work\s+history|employment|projects|"
-    r"personal\s+projects|side\s+projects|open\s+source|"
+    r"personal\s+projects|side\s+projects|open\s+source|portfolio|"
     r"education|certifications|skills|technologies|tech\s+stack|core\s+stack)\b",
     re.IGNORECASE,
 )
@@ -216,14 +226,23 @@ REDIRECT_LINK_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Link-implying labels that should not sit unlinked in headers, headings, or contact bars
+# Link-implying labels checked in headers, project/entry headings, and contact bars
 UNLINKED_KEYWORD_RE = re.compile(
-    r"\b(GitHub|GitLab|Bitbucket|LinkedIn|Portfolio|Website|Blog|Live\s+Demo|"
-    r"Kaggle|LeetCode|Codeforces|Hugging\s*Face|Stack\s+Overflow|Medium|"
-    r"Google\s+Scholar|Credly|Twitter)\b"
+    r"\b(GitHub|GitLab|Bitbucket|LinkedIn|Portfolio|Website|Live\s+Demo|"
+    r"Kaggle|LeetCode|Codeforces|HackerRank|Stack\s+Overflow|"
+    r"Google\s+Scholar|ORCID|Credly|Substack|Hashnode|Behance|Dribbble)\b"
     r"(?!\.(?:com|io|dev|org|net|co)\b)"
     r"(?!\s+(?:Actions|Pages|Copilot|Enterprise|CLI|API|Apps|Packages|Workflows|"
-    r"Runners|Repos?|CI/CD|Hub|Spaces|Transformers|Datasets)\b)",
+    r"Runners?|Repos?|CI(?:/CD)?|Registry|Pipelines?)\b)",
+    re.IGNORECASE,
+)
+
+# Context-sensitive labels checked only in the top header/contact bar (avoids false positives
+# on project titles like "Personal Blog" or tech stacks like "Hugging Face, PyTorch")
+UNLINKED_HEADER_KEYWORD_RE = re.compile(
+    r"\b(Medium|Blog|Hugging\s+Face|X/Twitter|Twitter|Dev\.to)\b"
+    r"(?!\.(?:com|io|dev|org|net|co)\b)"
+    r"(?!-)",
     re.IGNORECASE,
 )
 
@@ -490,6 +509,7 @@ def lint_resume(
         in_skills = bool(SKILLS_SECTION_RE.search(current_section))
         in_projects = _is_projects_section(current_section)
         is_bold_entry_header = False
+        is_section_heading = False
 
         if heading_match:
             level = len(heading_match.group(1))
@@ -500,6 +520,7 @@ def lint_resume(
 
             if level == 2 or (level == 1 and SECTION_NAMES_RE.search(heading_plain)):
                 in_header = False
+                is_section_heading = True
                 current_section = heading_plain
                 in_skills = bool(SKILLS_SECTION_RE.search(current_section))
                 in_projects = _is_projects_section(current_section)
@@ -647,7 +668,7 @@ def lint_resume(
                     excerpt=clean_line[:90],
                 )
             )
-        else:
+        elif not is_section_heading:
             is_link_context = (
                 in_header
                 or bool(heading_match)
@@ -655,22 +676,34 @@ def lint_resume(
                 or any(sep in clean_line for sep in ("|", "·", "•"))
             )
             if is_link_context and not bullet_match:
-                for unlinked_kw in UNLINKED_KEYWORD_RE.finditer(unlinked_text):
-                    if idx == entry.line:
-                        entry.unlinked_anchor = True
-                    issues.append(
-                        Issue(
-                            line=idx,
-                            severity="ERROR",
-                            rule="unlinked-anchor",
-                            message=(
-                                f"Unlinked anchor label '{unlinked_kw.group(1)}': "
-                                "add a clickable Markdown URL or short handle"
-                            ),
-                            points=8,
-                            excerpt=clean_line[:90],
+                patterns = (
+                    (UNLINKED_KEYWORD_RE, UNLINKED_HEADER_KEYWORD_RE)
+                    if in_header
+                    else (UNLINKED_KEYWORD_RE,)
+                )
+                seen_unlinked: set[str] = set()
+                for pattern in patterns:
+                    for unlinked_kw in pattern.finditer(unlinked_text):
+                        label = unlinked_kw.group(1)
+                        key = label.lower()
+                        if key in seen_unlinked:
+                            continue
+                        seen_unlinked.add(key)
+                        if idx == entry.line:
+                            entry.unlinked_anchor = True
+                        issues.append(
+                            Issue(
+                                line=idx,
+                                severity="ERROR",
+                                rule="unlinked-anchor",
+                                message=(
+                                    f"Unlinked anchor label '{label}': "
+                                    "add a clickable Markdown URL or short handle"
+                                ),
+                                points=8,
+                                excerpt=clean_line[:90],
+                            )
                         )
-                    )
 
         # Check raw bare URLs exposed in visible text
         raw_url = RAW_URL_RE.search(clean_line)
