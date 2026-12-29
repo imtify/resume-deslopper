@@ -51,7 +51,8 @@ that pass both technical hiring managers and ATS parsers.
 ## Context Modes
 
 Read `references/regional-norms.md` (relative to this skill's directory) and infer or
-ask for the target market before formatting:
+ask for the target mode before formatting (whenever asking the user to pick a mode,
+always list all 3 modes below as bullet points with one-line descriptions):
 
 - **`global-remote` (default):** Name-only header (omit role subtitle to avoid repetition),
   compact single-column monochrome layout, clean short URLs (`github.com/handle`). Strip
@@ -247,4 +248,9 @@ repo`). Flag ATS text-layer glitches
    saved to a new filename when writing to disk.
 3. **Open Questions (only if needed):** Unreadable/missing profile, social, or project links,
    scanned PDF notices, visible-vs-hidden URL mismatches, date overlaps, hidden/suspicious
-   text found, or up to 2–3 `[NEEDS METRIC]` items for the user to fill in.
+   text found, or up to 2–3 `[NEEDS METRIC]` items for the user to fill in. When running an
+   audit/review before rewriting (or whenever target mode is not yet specified), always
+   include a bulleted **Target Mode** choice listing all 3 modes with one-line descriptions:
+   - **`global-remote`** — 1 tight page, name-only header, consistent short handles (or consistent labels if any URL is long/non-custom).
+   - **`local-onsite`** — role subtitle under name for HR screening, consistent clickable header labels (`GitHub · LinkedIn · Portfolio`), 1–2 pages.
+   - **`preserve-layout`** — keep existing header, section order, link style, and page layout; de-slop content only.
