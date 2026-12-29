@@ -165,7 +165,10 @@ repo`). Flag ATS text-layer glitches
    - **Clean links only:** Automatically re-embed every valid profile, social, blog,
      publication, certification, and personal project URL from the Link Inventory
      (unwrapped and tracking-free). Never expose raw `https://...` strings in visible text:
-     - Profile / social links: short handles (`github.com/handle`, `kaggle.com/handle`) or clickable labels (`[GitHub](url)`, `[Kaggle](url)`).
+     - **Link Display Style (Priority):**
+       1. Follow explicit user preference (`handles` vs `labels`).
+       2. In `preserve-layout`, keep the source resume's link-label style as-is.
+       3. In `global-remote` and `local-onsite`, prefer clean short handles without `https://` (`github.com/user`, `linkedin.com/in/user`) so links survive printing/ATS text extraction, and switch to concise labels (`Portfolio`, `Live ↗`) for long or non-custom URLs (e.g., `*.onrender.com`, long project subdomains). Always embed the full canonical URL as a real clickable annotation (`<a href>` / `/URI`).
      - Single-link project: `[Project Name ↗](url)`.
      - Dual-link project (Live + Repo): `**Project Name** | [Live ↗](url) · [GitHub](url)`.
    - **Bullet & length caps:** 3–5 bullets per role (hard cap 6), 12–20 words per bullet (hard cap 24). Normalize date format consistently across entries (e.g., `Jan 2023 – Present`).
@@ -176,7 +179,10 @@ repo`). Flag ATS text-layer glitches
    - **Export-Safe Escaping:** When generating LaTeX (`templates/jakes-clean.tex`), escape
      `%`, `&`, `_`, `#`, `$`, `~`, `^` (and watch for non-ASCII scripts unsupported by
      `pdflatex`). When generating HTML (`templates/modern-dev.html`,
-     `templates/classic-ats.html`, or `templates/compact-1page.html`), escape `&`, `<`, `>`.
+     `templates/classic-ats.html`, or `templates/compact-1page.html`), escape `&`, `<`, `>`,
+     avoid placing a thick header divider directly above the Summary heading's rule (use
+     10–14pt whitespace instead), and style links with `text-underline-offset: 2px;
+     text-decoration-thickness: 0.5px;` so underlines clear letter descenders.
 
 ### Pass 3: Deterministic Lint Gate & Pre/Post-Export Verification
 
