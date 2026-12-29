@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Alex Rahman - Software Engineer Resume (Compact 1-Page)</title>
+  <style>
+    @page {
+      size: letter;
+      margin: 0.36in 0.44in;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 9pt;
+      line-height: 1.26;
+      color: #111111;
+      background: #ffffff;
+      max-width: 8.5in;
+      margin: 0 auto;
+      padding: 0.36in 0.44in;
+    }
+
+    @media print {
+      body {
+        max-width: none;
+        margin: 0;
+        padding: 0;
+      }
+    }
+
+    a {
+      color: #111111;
+      text-decoration: underline;
+      text-underline-offset: 1.5px;
+      text-decoration-thickness: 0.6px;
+    }
+
+    header {
+      border-bottom: 1.25px solid #111111;
+      padding-bottom: 5pt;
+      margin-bottom: 7pt;
+    }
+
+    table.header-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    table.header-table td {
+      padding: 0;
+      vertical-align: bottom;
+    }
+
+    h1 {
+      font-size: 16pt;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+
+    /* Optional subtitle for local-onsite mode; omit this div in global-remote mode */
+    .subtitle {
+      font-size: 9.5pt;
+      font-weight: 500;
+      color: #333333;
+      margin-top: 1.5pt;
+    }
+
+    .contact {
+      text-align: right;
+      font-size: 8.5pt;
+      line-height: 1.35;
+      color: #222222;
+    }
+
+    .sep {
+      margin: 0 4pt;
+      color: #555555;
+    }
+
+    section {
+      margin-bottom: 6.5pt;
+    }
+
+    section:last-child {
+      margin-bottom: 0;
+    }
+
+    h2 {
+      font-size: 9.2pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      border-bottom: 0.75px solid #444444;
+      padding-bottom: 1pt;
+      margin-bottom: 3.5pt;
+      page-break-after: avoid;
+      break-after: avoid;
+    }
+
+    .summary {
+      font-size: 8.9pt;
+      line-height: 1.28;
+    }
+
+    .entry {
+      margin-bottom: 5pt;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    .entry:last-child {
+      margin-bottom: 0;
+    }
+
+    table.entry-header {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 1.5pt;
+    }
+
+    table.entry-header td {
+      padding: 0;
+      vertical-align: baseline;
+    }
+
+    td.right {
+      text-align: right;
+      white-space: nowrap;
+      font-size: 8.5pt;
+      color: #333333;
+    }
+
+    .role-title {
+      font-weight: 700;
+      font-size: 9.2pt;
+    }
+
+    .org-meta {
+      font-weight: 400;
+      color: #333333;
+      font-size: 8.8pt;
+    }
+
+    ul {
+      margin-left: 13pt;
+      margin-top: 1.5pt;
+    }
+
+    li {
+      margin-bottom: 1.8pt;
+      font-size: 8.85pt;
+    }
+
+    li:last-child {
+      margin-bottom: 0;
+    }
+
+    .skills-list {
+      list-style: none;
+      margin-left: 0;
+    }
+
+    .skills-list li {
+      margin-bottom: 1.5pt;
+    }
+  </style>
+</head>
+<body>
+  <!-- Compact 1-Page ATS-Safe Template (Designed to fit 600-750 words cleanly on 1 Letter/A4 page) -->
+  <!-- Avoids CSS flex & letter-spacing on text runs so PDF copy-paste & ATS word spacing stay intact -->
+
+  <header>
+    <table class="header-table">
+      <tr>
+        <td>
+          <h1>Alex Rahman</h1>
+        </td>
+        <td class="contact">
+          Dhaka, Bangladesh<span class="sep">|</span><a href="mailto:alex.rahman@gmail.com">alex.rahman@gmail.com</a><br>
+          <a href="https://github.com/alexrahman">github.com/alexrahman</a><span class="sep">|</span><a href="https://linkedin.com/in/alexrahman">linkedin.com/in/alexrahman</a>
+        </td>
+      </tr>
+    </table>
+  </header>
+
+  <section>
+    <h2>Summary</h2>
+    <p class="summary">
+      Backend and full-stack software engineer with 5 years of experience building Python and TypeScript web services, multi-tenant APIs, and PostgreSQL data layers.
+    </p>
+  </section>
+
+  <section>
+    <h2>Technical Skills</h2>
+    <ul class="skills-list">
+      <li><strong>Languages:</strong> Python, TypeScript, JavaScript, SQL</li>
+      <li><strong>Backend &amp; Data:</strong> FastAPI, Express.js, PostgreSQL, SQLAlchemy, Redis, REST APIs</li>
+      <li><strong>Frontend &amp; DevOps:</strong> React, Next.js, Docker, GitHub Actions, Linux, AWS EC2</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Experience</h2>
+
+    <div class="entry">
+      <table class="entry-header">
+        <tr>
+          <td>
+            <span class="role-title">Senior Software Engineer</span>
+            <span class="org-meta"> — Northstar Commerce (Remote)</span>
+          </td>
+          <td class="right">Jan 2023 – Present</td>
+        </tr>
+      </table>
+      <ul>
+        <li>Built a FastAPI webhook ingestion service processing 12k daily merchant events with idempotent retries in Redis.</li>
+        <li>Added composite indexes and rewrote slow joins on order tables, cutting PostgreSQL p95 latency from 420ms to 140ms.</li>
+        <li>Automated build, test, and AWS EC2 deployments with GitHub Actions, replacing manual SSH releases.</li>
+        <li>Enforced strict TypeScript rules across the merchant admin portal, eliminating runtime payload mismatches in CI.</li>
+      </ul>
+    </div>
+
+    <div class="entry">
+      <table class="entry-header">
+        <tr>
+          <td>
+            <span class="role-title">Software Engineer</span>
+            <span class="org-meta"> — FinLedger Systems (Dhaka, Bangladesh)</span>
+          </td>
+          <td class="right">Jun 2020 – Dec 2022</td>
+        </tr>
+      </table>
+      <ul>
+        <li>Designed an Express.js invoicing API integrated with local payment gateways for 300+ small business accounts.</li>
+        <li>Migrated legacy cron scripts to a queued worker pool, cutting nightly reconciliation runtime from 90 to 18 minutes.</li>
+        <li>Wrote integration test suites covering billing edge cases and webhook signature verification prior to production releases.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>Projects</h2>
+
+    <div class="entry">
+      <table class="entry-header">
+        <tr>
+          <td>
+            <span class="role-title"><a href="https://github.com/alexrahman/queue-inspector">Queue Inspector ↗</a></span>
+            <span class="org-meta"> | Python, Redis, React</span>
+          </td>
+          <td class="right"><a href="https://queue-inspector.netlify.app">Live</a> · <a href="https://github.com/alexrahman/queue-inspector">GitHub</a></td>
+        </tr>
+      </table>
+      <ul>
+        <li>Created a lightweight dashboard to inspect dead-letter Redis jobs, view stack traces, and replay batches safely.</li>
+        <li>Packaged the tool as a single Docker image with read-only authentication for staging and production clusters.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>Education</h2>
+    <div class="entry">
+      <table class="entry-header">
+        <tr>
+          <td>
+            <span class="role-title">B.Sc. in Computer Science and Engineering</span>
+            <span class="org-meta"> — Bangladesh University of Engineering and Technology</span>
+          </td>
+          <td class="right">2016 – 2020</td>
+        </tr>
+      </table>
+    </div>
+  </section>
+</body>
+</html>

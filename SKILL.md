@@ -58,6 +58,13 @@ ask for the target market before formatting:
   photos, DOB, marital status, nationality, national ID, passport, and full street address.
 - **`local-onsite`:** Left-aligned header with the target role title directly beneath the
   name for fast HR screening, clickable project names (`Project Name ↗`), print-safe contrast.
+- **`preserve-layout`:** Keep the source resume's existing header style, role subtitle (if
+  present), section order, link-label convention, and page count intact, updating only the
+  content (de-slopping prose, tightening bullets, fixing verb repetition, dates, and link
+  integrity). Still remove genuine ATS/slop artifacts (emojis, skill rating bars, bold-colon
+  bullet spam outside Skills, outdated sections, redirect wrappers) unless the user asks to
+  keep them. When exporting a new file, mirror the source structure closely—or provide clean
+  drop-in text if the user maintains a custom Figma/Word/LaTeX source.
 
 ## 3-Pass Workflow
 
@@ -168,7 +175,8 @@ repo`). Flag ATS text-layer glitches
      names/diacritics, degrees, certifications, and verified metrics when trimming length.
    - **Export-Safe Escaping:** When generating LaTeX (`templates/jakes-clean.tex`), escape
      `%`, `&`, `_`, `#`, `$`, `~`, `^` (and watch for non-ASCII scripts unsupported by
-     `pdflatex`). When generating HTML (`templates/modern-dev.html`), escape `&`, `<`, `>`.
+     `pdflatex`). When generating HTML (`templates/modern-dev.html`,
+     `templates/classic-ats.html`, or `templates/compact-1page.html`), escape `&`, `<`, `>`.
 
 ### Pass 3: Deterministic Lint Gate & Pre/Post-Export Verification
 

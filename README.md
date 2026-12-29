@@ -57,8 +57,6 @@ Works with Claude Code, Cursor, OpenCode, and other compatible coding agents:
 ```bash
 npx skills add imtify/resume-deslopper
 ```
-> [!NOTE]
-> If you see `[SKILLS_AUDIT_SKIPPED]` due to unauthenticated GitHub API rate limits, run `gh auth login` first (or set `GITHUB_TOKEN`) to run the audit, or use the `git clone` option below.
 
 ### Option 2: Manual Install (Global Skill)
 
@@ -115,7 +113,7 @@ No coding agent or local setup needed:
 > [!IMPORTANT]
 > **Tip for PDFs & DOCX:** Pass the **local file path** (e.g., `Shift + Right-click` -> `Copy as path` on Windows) or `@mention` a PDF/DOCX stored inside your open workspace folder instead of attaching screenshots or pasting plain text, so the linter can automatically extract and preserve every clickable hyperlink.
 
-Invoke the skill in `global-remote` (default) or `local-onsite` formatting mode:
+Invoke the skill in `global-remote` (default), `local-onsite`, or `preserve-layout` (keep your existing header, section order & layout; de-slop content only) mode:
 
 ```text
 Use resume-deslopper in global-remote mode to audit and rewrite "C:\Users\you\Desktop\resume.pdf".
@@ -123,6 +121,10 @@ Use resume-deslopper in global-remote mode to audit and rewrite "C:\Users\you\De
 
 ```text
 Use resume-deslopper in local-onsite mode to tailor @resume.md to this job description.
+```
+
+```text
+Use resume-deslopper in preserve-layout mode to clean up "C:\Users\you\Desktop\resume.pdf" without changing my layout.
 ```
 
 ### With the Standalone Linter
@@ -182,11 +184,13 @@ resume-deslopper/
 ├── references/
 │   ├── slop-patterns.md         # Banned vocabulary, linguistic & formatting AI traps
 │   ├── before-after.md          # Role-specific concrete rewrite examples
-│   └── regional-norms.md        # global-remote vs. local-onsite layout rules
+│   └── regional-norms.md        # global-remote, local-onsite & preserve-layout rules
 ├── scripts/
 │   └── slop_linter.py           # Zero-dependency Python slop, structure & PDF/DOCX link linter
 ├── templates/
 │   ├── modern-dev.html          # Clean monochrome print-to-PDF HTML template
+│   ├── classic-ats.html         # Traditional serif Harvard/Jake's-style print-to-PDF HTML template
+│   ├── compact-1page.html       # Tight 1-page print-to-PDF HTML template for 600–750 word resumes
 │   └── jakes-clean.tex          # Minimal single-column LaTeX template
 └── sample_resume.md             # Sloppy resume fixture for quick testing
 ```

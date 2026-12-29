@@ -14,3 +14,9 @@ Adjust header and layout choices based on where the candidate is applying.
 - **Overlapping Dates:** Local on-site HR teams flag overlapping full-time roles quickly. Always label concurrent side or remote engagements explicitly as `(Remote, Contract)` or `(Part-Time)`.
 - **Outdated Local Habits to Strip:** Even for local on-site engineering roles, remove `Career Objective`, `Declaration`, `References available upon request`, `Father's Name`, `Marital Status`, and `Date of Birth`.
 - **Education & Certifications:** Keep concise at the bottom; include relevant networking/cloud certifications (AWS, CCNA) when targeting systems/fundamentals roles.
+
+## `preserve-layout`
+- Keep the source resume's existing header layout, role subtitle (if present), section order, link-label convention, and page count unchanged.
+- Focus edits strictly on content quality: removing AI clichés, gerund tails, passive openers, repeated opening verbs, bloated bullets, date inconsistencies, and redirect/broken links.
+- Still strip genuine ATS/slop artifacts (emojis, skill rating bars, bold-colon bullet spam outside Skills, outdated sections like Career Objective/References) unless the user explicitly asks to keep them.
+- Mirror the source structure closely when exporting, or provide clean drop-in copy for custom Word/LaTeX/Figma templates.

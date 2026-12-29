@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Alex Rahman - Software Engineer Resume</title>
+  <style>
+    @page {
+      size: letter;
+      margin: 0.5in 0.55in;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: Georgia, "Times New Roman", Times, serif;
+      font-size: 10pt;
+      line-height: 1.32;
+      color: #111111;
+      background: #ffffff;
+      max-width: 8.5in;
+      margin: 0 auto;
+      padding: 0.5in 0.55in;
+    }
+
+    @media print {
+      body {
+        max-width: none;
+        margin: 0;
+        padding: 0;
+      }
+    }
+
+    a {
+      color: #111111;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      text-decoration-thickness: 0.6px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 10pt;
+    }
+
+    h1 {
+      font-size: 18pt;
+      font-weight: 700;
+      margin-bottom: 2pt;
+    }
+
+    .contact {
+      font-size: 9.5pt;
+      color: #222222;
+    }
+
+    .sep {
+      margin: 0 5pt;
+    }
+
+    section {
+      margin-bottom: 9pt;
+    }
+
+    h2 {
+      font-size: 10.5pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      border-bottom: 1px solid #111111;
+      padding-bottom: 1.5pt;
+      margin-bottom: 5pt;
+      page-break-after: avoid;
+      break-after: avoid;
+    }
+
+    .summary {
+      font-size: 9.8pt;
+      line-height: 1.35;
+    }
+
+    .entry {
+      margin-bottom: 7pt;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    .entry:last-child {
+      margin-bottom: 0;
+    }
+
+    table.entry-header {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 1.5pt;
+    }
+
+    table.entry-header td {
+      padding: 0;
+      vertical-align: baseline;
+    }
+
+    td.right {
+      text-align: right;
+      white-space: nowrap;
+      font-size: 9.5pt;
+    }
+
+    .role-title {
+      font-weight: 700;
+      font-size: 10pt;
+    }
+
+    .company-line {
+      font-style: italic;
+      font-size: 9.5pt;
+      color: #222222;
+    }
+
+    .project-tech {
+      font-style: italic;
+      font-weight: 400;
+      font-size: 9.4pt;
+      color: #222222;
+    }
+
+    ul {
+      margin-left: 15pt;
+      margin-top: 2pt;
+    }
+
+    li {
+      margin-bottom: 2.5pt;
+      font-size: 9.8pt;
+    }
+
+    li:last-child {
+      margin-bottom: 0;
+    }
+
+    .skills-list {
+      list-style: none;
+      margin-left: 0;
+    }
+
+    .skills-list li {
+      margin-bottom: 2pt;
+    }
+  </style>
+</head>
+<body>
+  <!-- Classic ATS-Safe Monochrome Serif Template (Harvard / Jake's Style, Zero LaTeX Required) -->
+  <!-- Print to PDF via Browser (Ctrl+P -> Save as PDF, Margins: None/Default) to preserve 100% clickable links -->
+
+  <header>
+    <h1>Alex Rahman</h1>
+    <div class="contact">
+      Dhaka, Bangladesh<span class="sep">|</span>
+      <a href="mailto:alex.rahman@gmail.com">alex.rahman@gmail.com</a><span class="sep">|</span>
+      <a href="https://github.com/alexrahman">github.com/alexrahman</a><span class="sep">|</span>
+      <a href="https://linkedin.com/in/alexrahman">linkedin.com/in/alexrahman</a>
+    </div>
+  </header>
+
+  <section>
+    <h2>Summary</h2>
+    <p class="summary">
+      Backend and full-stack software engineer with 5 years of experience building Python and TypeScript web services, multi-tenant APIs, and PostgreSQL data layers.
+    </p>
+  </section>
+
+  <section>
+    <h2>Technical Skills</h2>
+    <ul class="skills-list">
+      <li><strong>Languages:</strong> Python, TypeScript, JavaScript, SQL</li>
+      <li><strong>Backend &amp; Data:</strong> FastAPI, Express.js, PostgreSQL, SQLAlchemy, Redis, REST APIs</li>
+      <li><strong>Frontend &amp; Tooling:</strong> React, Next.js, Docker, GitHub Actions, Linux, AWS EC2</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Experience</h2>
+
+    <div class="entry">
+      <table class="entry-header">
+        <tr>
+          <td class="role-title">Senior Software Engineer</td>
+          <td class="right">Jan 2023 – Present</td>
+        </tr>
+        <tr>
+          <td class="company-line">Northstar Commerce</td>
+          <td class="right company-line">Remote</td>
+        </tr>
+      </table>
+      <ul>
+        <li>Built a FastAPI webhook ingestion service processing 12k daily merchant events with idempotent retries in Redis.</li>
+        <li>Added composite indexes and rewrote slow joins on order tables, cutting PostgreSQL p95 latency from 420ms to 140ms.</li>
+        <li>Automated build, test, and AWS EC2 deployments with GitHub Actions, replacing manual SSH releases.</li>
+        <li>Enforced strict TypeScript rules across the merchant admin portal, eliminating runtime payload mismatches in CI.</li>
+      </ul>
+    </div>
+
+    <div class="entry">
+      <table class="entry-header">
+        <tr>
+          <td class="role-title">Software Engineer</td>
+          <td class="right">Jun 2020 – Dec 2022</td>
+        </tr>
+        <tr>
+          <td class="company-line">FinLedger Systems</td>
+          <td class="right company-line">Dhaka, Bangladesh</td>
+        </tr>
+      </table>
+      <ul>
+        <li>Designed an Express.js invoicing API integrated with local payment gateways for 300+ small business accounts.</li>
+        <li>Migrated legacy cron scripts to a queued worker pool, cutting nightly reconciliation runtime from 90 to 18 minutes.</li>
+        <li>Wrote integration test suites covering billing edge cases and webhook signature verification prior to production releases.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>Projects</h2>
+
+    <div class="entry">
+      <table class="entry-header">
+        <tr>
+          <td>
+            <span class="role-title"><a href="https://github.com/alexrahman/queue-inspector">Queue Inspector ↗</a></span>
+            <span class="project-tech"> | Python, Redis, React</span>
+          </td>
+          <td class="right"><a href="https://queue-inspector.netlify.app">Live</a> · <a href="https://github.com/alexrahman/queue-inspector">GitHub</a></td>
+        </tr>
+      </table>
+      <ul>
+        <li>Created a lightweight dashboard to inspect dead-letter Redis jobs, view stack traces, and replay batches safely.</li>
+        <li>Packaged the tool as a single Docker image with read-only authentication for staging and production clusters.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>Education</h2>
+    <div class="entry">
+      <table class="entry-header">
+        <tr>
+          <td class="role-title">B.Sc. in Computer Science and Engineering</td>
+          <td class="right">2016 – 2020</td>
+        </tr>
+        <tr>
+          <td class="company-line">Bangladesh University of Engineering and Technology</td>
+          <td class="right company-line">Dhaka, Bangladesh</td>
+        </tr>
+      </table>
+    </div>
+  </section>
+</body>
+</html>
