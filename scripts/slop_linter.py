@@ -12,7 +12,7 @@ Checks linguistic AI slop, structural/formatting tells, AND link/encoding integr
 - Outdated/non-engineering sections (Career Objective, Declaration, References, etc.)
 - Emoji / decorative icon clutter & stray PDF Private-Use-Area glyphs
 - Raw bare URLs (https://...) in visible text
-- Unlinked anchor labels (GitHub, LinkedIn, Portfolio, Live Demo, ↗ without a link)
+- Unlinked anchor labels (GitHub, LinkedIn, Portfolio, Kaggle, LeetCode, Blog, Live Demo, ↗, etc.)
 - Unlinked personal/open-source project entries (warns unless marked Private/NDA)
 - Redirect wrappers & tracking URLs (google.com/url?q=, safelinks, bit.ly, utm_*)
 - Leftover template placeholder URLs (example.com, username, #)
@@ -118,16 +118,24 @@ HTML_COMMENT_RE = re.compile(r"<!--.*?-->")
 SLOP_IGNORE_RE = re.compile(r"<!--\s*slop-ignore\s*-->", re.IGNORECASE)
 MD_STYLE_RE = re.compile(r"[`*_~]+")
 RAW_URL_RE = re.compile(r"https?://[^\s)\]>\"']+", re.IGNORECASE)
+
 SHORT_HANDLE_RE = re.compile(
-    r"\b(?:github\.com|linkedin\.com|gitlab\.com|bitbucket\.org)/\S+", re.IGNORECASE
+    r"\b(?:github\.com|gitlab\.com|bitbucket\.org|linkedin\.com|"
+    r"kaggle\.com|leetcode\.com|codeforces\.com|huggingface\.co|"
+    r"stackoverflow\.com|medium\.com|dev\.to|x\.com|twitter\.com)/\S+",
+    re.IGNORECASE,
 )
 
-# Matches labeled valid links such as "**Portfolio:** [imtiaz.dev](https://...)" or "GitHub: github.com/user"
+# Matches labeled valid links such as "**Portfolio:** [imtiaz.dev](https://...)" or "Kaggle: kaggle.com/user"
 LABELED_VALID_LINK_RE = re.compile(
-    r"\b(?:GitHub|LinkedIn|Portfolio|Website|Live\s+Demo)\b"
+    r"\b(?:GitHub|GitLab|Bitbucket|LinkedIn|Portfolio|Website|Blog|Live\s+Demo|"
+    r"Kaggle|LeetCode|Codeforces|Hugging\s*Face|Stack\s+Overflow|Medium|"
+    r"Google\s+Scholar|Credly|Twitter|X)\b"
     r"\s*[*_`]*\s*[:\-–—]\s*[*_`]*\s*"
     r"(?:\[[^\]]+\]\((?:https?://|mailto:|tel:)[^)\s]+\)|"
-    r"(?:github\.com|linkedin\.com|gitlab\.com|bitbucket\.org)/\S+|"
+    r"(?:github\.com|gitlab\.com|bitbucket\.org|linkedin\.com|"
+    r"kaggle\.com|leetcode\.com|codeforces\.com|huggingface\.co|"
+    r"stackoverflow\.com|medium\.com|dev\.to|x\.com|twitter\.com)/\S+|"
     r"https?://[^\s)\]>\"']+)",
     re.IGNORECASE,
 )
@@ -210,9 +218,12 @@ REDIRECT_LINK_RE = re.compile(
 
 # Link-implying labels that should not sit unlinked in headers, headings, or contact bars
 UNLINKED_KEYWORD_RE = re.compile(
-    r"\b(GitHub|LinkedIn|Portfolio|Website|Live\s+Demo)\b"
-    r"(?!\.(?:com|io|dev|org|net)\b)"
-    r"(?!\s+(?:Actions|Pages|Copilot|Enterprise|CLI|API|Apps|Packages|Workflows|Runners|Repos?)\b)",
+    r"\b(GitHub|GitLab|Bitbucket|LinkedIn|Portfolio|Website|Blog|Live\s+Demo|"
+    r"Kaggle|LeetCode|Codeforces|Hugging\s*Face|Stack\s+Overflow|Medium|"
+    r"Google\s+Scholar|Credly|Twitter)\b"
+    r"(?!\.(?:com|io|dev|org|net|co)\b)"
+    r"(?!\s+(?:Actions|Pages|Copilot|Enterprise|CLI|API|Apps|Packages|Workflows|"
+    r"Runners|Repos?|CI/CD|Hub|Spaces|Transformers|Datasets)\b)",
     re.IGNORECASE,
 )
 

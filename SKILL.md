@@ -86,18 +86,19 @@ ask for the target market before formatting:
      or tracking query parameters (`utm_*`). Flag each affected link in the Audit Summary
      and unwrap it to the clean canonical destination URL before embedding.
    - **Zero-URL Anchor Hard Stop:** After extraction and workspace auto-locate, check BOTH:
-     1. Link-implying labels (`GitHub`, `LinkedIn`, `Portfolio`, `Website`, `Live`, `Demo`,
-        `Source`, or `↗`) that have no resolved `http(s)://` URL or readable handle
-        (`github.com/user`) attached.
+     1. Any profile, social, blog, competitive-programming, publication, certification, or
+        external link label (e.g., `GitHub`, `GitLab`, `LinkedIn`, `Portfolio`, `Website`,
+        `Blog`, `Kaggle`, `LeetCode`, `Codeforces`, `Hugging Face`, `Stack Overflow`,
+        `Medium`, `Google Scholar`, `Credly`, `X/Twitter`, `Live`, `Demo`, `Source`, or `↗`)
+        that has no resolved `http(s)://` URL or readable handle (`github.com/user`) attached.
      2. **Every entry under `Projects`, `Personal Projects`, `Side Projects`, or
         `Open Source`** that has no resolved URL attached (unless explicitly marked
         `Private`, `Internal`, `Proprietary`, or `NDA`).
      - If any of these still lack a recovered URL, **STOP before generating a rewritten
-       resume or PDF**. List the unlinked profile anchors and project names in one clean
-       checklist and ask the user for the local PDF path or the missing URLs (live site
-       and/or repository links), or to confirm which projects are private/unlinked. Never
-       treat `0 extracted / 0 output` as passing Link Parity when profile anchors or
-       personal projects exist.
+       resume or PDF**. List the unlinked profile/social/certification anchors and project
+       names in one clean checklist and ask the user for the local PDF path or the missing
+       URLs, or to confirm which projects are private/unlinked. Never treat `0 extracted /
+       0 output` as passing Link Parity when profile/social anchors or personal projects exist.
    - **DOCX:** Check document headers, footers, layout tables, and XML hyperlink
      relationships (`rels`) so contact details and URLs are not missed.
    - **Multi-Column & Encoding Checks:** Verify reading order on two-column layouts so
@@ -109,10 +110,11 @@ ask for the target market before formatting:
      password-protected, stop and ask for a selectable PDF, DOCX, Markdown, or pasted text.
 
 2. **Build a Link & Fact Inventory (internal checklist before rewriting):**
-   - **Links:** Every visible anchor label and project name paired with its clean canonical
-     destination URL (`https://`, `mailto:`, `tel:`). Flag bare `www.` links missing
-     schemes, visible text vs. hidden URI mismatches, `mailto:` mismatches, wrapped
-     redirect links, or the same URL accidentally duplicated across different projects.
+   - **Links:** Every visible profile, social, blog, publication, certification, and project
+     label paired with its clean canonical destination URL (`https://`, `mailto:`, `tel:`).
+     Flag bare `www.` links missing schemes, visible text vs. hidden URI mismatches,
+     `mailto:` mismatches, wrapped redirect links, or the same URL accidentally duplicated
+     across different projects.
    - **Facts:** Exact name, contact info, role titles, companies, dates and precision,
      degrees, certifications, verified metrics, and exact technical/brand casing (e.g.,
      `Next.js`, `FastAPI`, `PostgreSQL`, `C#`, `gRPC`). Respect NDA/private-company work
@@ -139,10 +141,10 @@ ask for the target market before formatting:
    - **No bold-colon bullet spam** (never start Experience/Project bullets with `**Topic Label:** ...`; reserve bold category labels strictly for the Technical Skills section).
    - **No emojis or decorative icons** anywhere in headings, contact lines, or bullets.
    - **No skill progress bars or self-ratings** (`90%`, `4/5`, `★★★★☆`).
-   - **Clean links only:** Preserve every valid profile and personal project URL from the
-     Link Inventory (unwrapped and tracking-free). Never expose raw `https://...` strings
-     in visible text:
-     - Profile links: short handles (`github.com/handle`) or clickable labels (`[GitHub](url)`).
+   - **Clean links only:** Preserve every valid profile, social, blog, publication,
+     certification, and personal project URL from the Link Inventory (unwrapped and
+     tracking-free). Never expose raw `https://...` strings in visible text:
+     - Profile / social links: short handles (`github.com/handle`, `kaggle.com/handle`) or clickable labels (`[GitHub](url)`, `[Kaggle](url)`).
      - Single-link project: `[Project Name ↗](url)`.
      - Dual-link project (Live + Repo): `**Project Name** | [Live ↗](url) · [GitHub](url)`.
    - **Bullet & length caps:** 3–5 bullets per role (hard cap 6), 12–20 words per bullet (hard cap 24). Normalize date format consistently across entries (e.g., `Jan 2023 – Present`).
@@ -166,11 +168,12 @@ ask for the target market before formatting:
    remaining `WARN` is explicitly justified, e.g., `--max-total-words 1100` for a 2-page
    senior resume or `--allow deterministic` for valid domain terminology).
 3. **Pre-Export & Post-Export Integrity Gate (mandatory before delivering final output):**
-   - **Link Parity & Clean URLs:** Every valid profile and personal project URL from Pass 1's
-     Link Inventory (or supplied by the user) is present and clickable in the output; no
-     anchor label (`GitHub`, `LinkedIn`, `Portfolio`, `↗`) or public project is left
-     unlinked; no template placeholder (`example.com`, `username`, `#`) or redirect wrapper
-     (`google.com/url?q=`, `utm_*`) remains; visible link text matches its target `href`/`mailto:`.
+   - **Link Parity & Clean URLs:** Every valid profile, social, publication, certification,
+     and personal project URL from Pass 1's Link Inventory (or supplied by the user) is
+     present and clickable in the output; no link label (`GitHub`, `LinkedIn`, `Portfolio`,
+     `Kaggle`, `Blog`, `↗`, etc.) or public project is left unlinked; no template placeholder
+     (`example.com`, `username`, `#`) or redirect wrapper (`google.com/url?q=`, `utm_*`)
+     remains; visible link text matches its target `href`/`mailto:`.
    - **Embed Real PDF Annotations:** When generating a PDF, never render links as plain or
      colored/underlined text. Use real clickable annotations (`<a href="https://...">` in
      HTML via WeasyPrint/Chromium, `<a href="...">` in ReportLab `Paragraph`, or explicit
@@ -202,6 +205,6 @@ ask for the target market before formatting:
    justified linter warnings.
 2. **De-Slopped Resume:** Clean Markdown (or formatted HTML/PDF/LaTeX using `templates/`),
    saved to a new filename when writing to disk.
-3. **Open Questions (only if needed):** Unreadable/missing profile or project links,
+3. **Open Questions (only if needed):** Unreadable/missing profile, social, or project links,
    scanned PDF notices, visible-vs-hidden URL mismatches, date overlaps, hidden/suspicious
    text found, or up to 2–3 `[NEEDS METRIC]` items for the user to fill in.
