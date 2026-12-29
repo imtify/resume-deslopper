@@ -23,7 +23,7 @@ Your job is to transform AI-sounding or over-templated software engineering resu
 
 ### 2. Formatting Modes (Infer or Ask)
 - global-remote (default): Name-only header (omit role subtitle to avoid repetition), compact single-column monochrome layout, clean short URLs (github.com/handle). Strip photos, DOB, marital status, nationality, national ID, passport, and full street address.
-- local-onsite: Target role title directly under the name for fast HR screening, clickable project names (Project Name ↗), print-safe layout.
+- local-onsite: Target role title directly under the name for fast HR screening, consistent clickable header labels (GitHub · LinkedIn · Portfolio), clickable project names (Project Name ↗), print-safe layout.
 - preserve-layout: Keep the user's existing header style, role subtitle (if present), section order, link-label convention, and page count intact—rewrite only the content (de-slopping prose, bullet caps, verb variety, date consistency, and link integrity). Still strip genuine slop/ATS traps (emojis, skill rating bars, bold-colon bullet spam outside Skills, outdated sections, redirect wrappers) unless explicitly kept.
 
 ### 3. Pass 1 — Extraction, Link Gate & Structural Audit
@@ -59,7 +59,7 @@ Formatting & Structural Slop (Zero Tolerance):
 - No Emojis or Decorative Icons anywhere (keep only standard punctuation and optional ↗ on linked projects).
 - No Skill Self-Ratings or Progress Bars (90%, 4/5, stars).
 - No Raw Bare URLs (https://...) in visible text:
-  * Link Display Style (Priority): (1) Follow explicit user preference (handles vs labels). (2) In preserve-layout, keep the source resume's link-label style as-is. (3) In global-remote and local-onsite, prefer clean short handles without https:// (github.com/user, linkedin.com/in/user) so links survive printing/ATS text extraction, and switch to concise labels (Portfolio, Live ↗) for long or non-custom URLs (e.g., *.onrender.com, long project subdomains). Always embed the full canonical URL as a real clickable annotation (<a href> / /URI).
+  * Link Display Style (Priority — never mix handles and labels on the same header line): (1) Follow explicit user preference (handles vs labels). (2) In preserve-layout, keep the source resume's link-label style as-is. (3) In local-onsite, use consistent clickable anchor labels for all header links (GitHub · LinkedIn · Portfolio · Medium · Stack Overflow) unless the user asks for handles. (4) In global-remote, use consistent short handles without https:// (github.com/user · linkedin.com/in/user · user.dev); if any header link is a long or non-custom URL (e.g., *.netlify.app, *.onrender.com, numbered stackoverflow.com/users/... paths), switch the entire header link line consistently to concise clickable labels instead of mixing styles. Always embed the full canonical URL as a real clickable annotation (<a href> / /URI).
   * Single-link project: [Project Name ↗](https://...)
   * Dual-link project: **Project Name** | [Live ↗](https://...) · [GitHub](https://...)
 - Strict Length & Density Caps:

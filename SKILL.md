@@ -57,7 +57,8 @@ ask for the target market before formatting:
   compact single-column monochrome layout, clean short URLs (`github.com/handle`). Strip
   photos, DOB, marital status, nationality, national ID, passport, and full street address.
 - **`local-onsite`:** Left-aligned header with the target role title directly beneath the
-  name for fast HR screening, clickable project names (`Project Name ↗`), print-safe contrast.
+  name for fast HR screening, consistent clickable header labels (`GitHub · LinkedIn ·
+  Portfolio`), clickable project names (`Project Name ↗`), print-safe contrast.
 - **`preserve-layout`:** Keep the source resume's existing header style, role subtitle (if
   present), section order, link-label convention, and page count intact, updating only the
   content (de-slopping prose, tightening bullets, fixing verb repetition, dates, and link
@@ -165,10 +166,12 @@ repo`). Flag ATS text-layer glitches
    - **Clean links only:** Automatically re-embed every valid profile, social, blog,
      publication, certification, and personal project URL from the Link Inventory
      (unwrapped and tracking-free). Never expose raw `https://...` strings in visible text:
-     - **Link Display Style (Priority):**
+     - **Link Display Style (Priority — Never Mix Handles & Labels on the Same Header Line):**
        1. Follow explicit user preference (`handles` vs `labels`).
        2. In `preserve-layout`, keep the source resume's link-label style as-is.
-       3. In `global-remote` and `local-onsite`, prefer clean short handles without `https://` (`github.com/user`, `linkedin.com/in/user`) so links survive printing/ATS text extraction, and switch to concise labels (`Portfolio`, `Live ↗`) for long or non-custom URLs (e.g., `*.onrender.com`, long project subdomains). Always embed the full canonical URL as a real clickable annotation (`<a href>` / `/URI`).
+       3. In `local-onsite`, use consistent clickable anchor labels for all header links (`GitHub · LinkedIn · Portfolio · Medium · Stack Overflow`) unless the user explicitly asks for handles (e.g., for printed copies).
+       4. In `global-remote`, use consistent short handles without `https://` (`github.com/user · linkedin.com/in/user · user.dev`). If any header link is a long or non-custom URL (e.g., `*.netlify.app`, `*.onrender.com`, numbered `stackoverflow.com/users/...` paths), switch the entire header link line consistently to concise clickable labels instead of mixing handles and labels.
+       5. Always embed the full canonical URL as a real clickable annotation (`<a href>` / `/URI`).
      - Single-link project: `[Project Name ↗](url)`.
      - Dual-link project (Live + Repo): `**Project Name** | [Live ↗](url) · [GitHub](url)`.
    - **Bullet & length caps:** 3–5 bullets per role (hard cap 6), 12–20 words per bullet (hard cap 24). Normalize date format consistently across entries (e.g., `Jan 2023 – Present`).
