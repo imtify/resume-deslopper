@@ -6,12 +6,14 @@ description: >
   formatting ("structural slop") such as bold-colon bullet spam, emoji headers,
   bloated bullet lists, outdated sections, raw URLs, and fabricated metrics, while
   enforcing deterministic linting, PDF/DOCX hyperlink preservation, and ATS-safe
-  PDF/DOCX/LaTeX/HTML export. Use when a user asks to de-slop, humanize, audit,
-  or rewrite an engineering resume/CV.
+  PDF/DOCX/LaTeX/HTML export. Engineering-first by default, with automatic general
+  profile detection for non-tech resumes (HR, Admin, Accounts, Finance, Marketing,
+  Sales, Operations). Use when a user asks to de-slop, humanize, audit, or rewrite
+  a resume/CV.
 license: MIT
 metadata:
   author: imtify
-  version: "1.2.2"
+  version: "1.3.0"
   category: career-engineering
 ---
 
@@ -47,6 +49,19 @@ that pass both technical hiring managers and ATS parsers.
    original resume. Place temporary scratch files (such as `extracted_resume.md` or
    intermediate `.html` used only for PDF rendering) in the OS temp directory, or delete
    them after verification so the user's workspace stays clean.
+
+## Domain Profile Router (Auto-Detect Before Pass 1)
+
+Inspect the candidate's roles and skills before starting Pass 1:
+
+- **`engineering` (default):** Software, DevOps, Data, QA, AI/ML, IT Infrastructure.
+  Follow this `SKILL.md` directly—**do not** load `references/profile-general.md`.
+- **`general` (auto-detected):** Clearly non-tech roles (HR, Admin, Accounts, Finance,
+  Marketing, Sales, Operations, Supply Chain, Customer Support, Legal, General
+  Management). Read `references/profile-general.md` (relative to this skill's directory)
+  **before Pass 1** so its non-tech overrides apply to Pass 1–3, append
+  `--profile general` when running `scripts/slop_linter.py` in Pass 3, and report
+  `Detected profile: general (<role>)` in the Audit Summary so the user can override.
 
 ## Context Modes
 
@@ -115,7 +130,8 @@ always list all 3 modes below as bullet points with one-line descriptions):
         that STILL has no resolved `http(s)://` URL or readable handle (`github.com/user`) attached.
      2. **Every entry under `Projects`, `Personal Projects`, `Side Projects`, or
         `Open Source`** that STILL has no resolved URL attached (unless explicitly marked
-        `Private`, `Internal`, `Proprietary`, or `NDA`).
+        `Private`, `Internal`, `Proprietary`, or `NDA`; skipped for internal projects under
+        the `general` profile).
      - If any of these still lack a recovered URL, **STOP before generating a rewritten
        resume or output file**. List only the genuinely missing profile/social/certification
        anchors and project names in one clean checklist and ask the user for the local
@@ -124,9 +140,8 @@ always list all 3 modes below as bullet points with one-line descriptions):
        anchors or personal projects exist.
    - **Multi-Column & Encoding Checks:** Verify reading order on two-column layouts so
      dates and bullets stay bound to the right role. Normalize broken ligatures (`fi`,
-     `fl`), remove stray Private Use Area icon glyphs (`–`, `�`), and
-     rejoin line-wrapped URLs (e.g., `github.com/my-
-repo`). Flag ATS text-layer glitches
+     `fl`), remove stray Private Use Area icon glyphs (`–`, ``), and
+     rejoin line-wrapped URLs (e.g., `github.com/my-\nrepo`). Flag ATS text-layer glitches
      (e.g., `AI` extracting as `Al` or missing spaces between project title and stack).
    - **Unreadable Files:** If a PDF is scanned/image-only (near-empty selectable text) or
      a PDF/DOCX is password-protected, stop and ask for a selectable PDF, DOCX, Markdown,
@@ -145,7 +160,8 @@ repo`). Flag ATS text-layer glitches
 
 3. **Flag Structural Red Flags:**
    - Outdated or non-engineering sections (`Career Objective`, `Declaration`, `References`,
-     `Hobbies`, `Marital Status`, `Date of Birth`).
+     `Hobbies`, `Marital Status`, `Date of Birth`; see `references/profile-general.md` for
+     local corporate Photo/`References` handling under `general`).
    - Wall-of-text density (> 5–6 bullets on a single role, or > 750 words for a 1-page target).
    - Overlapping full-time dates (suggest marking concurrent roles as `Contract` or
      `Part-Time`) and inconsistent date formats (`2023` vs `Jan 2023` vs `01/2023`).
@@ -194,11 +210,13 @@ repo`). Flag ATS text-layer glitches
    ```bash
    python "<skill_dir>/scripts/slop_linter.py" "<draft_resume.md>" --strict
    ```
+   *(If the `general` profile was detected, append `--profile general`.)*
 2. **Fix & Re-Run Loop:** Fix all `ERROR`s (including `unlinked-anchor`, `placeholder-link`,
    `redirect-link`, and `stray-glyph`) and resolve every `unlinked-project` warning unless
-   the project is explicitly private/NDA. Re-run until the Slop Score is `0` (or every
-   remaining `WARN` is explicitly justified, e.g., `--max-total-words 1100` for a 2-page
-   senior resume or `--allow deterministic` for valid domain terminology).
+   the project is explicitly private/NDA (or exempt under `--profile general`). Re-run until
+   the Slop Score is `0` (or every remaining `WARN` is explicitly justified, e.g.,
+   `--max-total-words 1100` for a 2-page senior resume or `--allow deterministic` for valid
+   domain terminology).
 3. **Pre-Export & Post-Export Integrity Gate (mandatory before delivering final output):**
    - **Link Parity & Clean URLs:** Every valid profile, social, publication, certification,
      and personal project URL from Pass 1's Link Inventory (or supplied by the user) is
@@ -240,10 +258,11 @@ repo`). Flag ATS text-layer glitches
 
 ## Output Format
 
-1. **Audit Summary (max 6 bullets):** Slop Score (Before -> After), biggest content and
-   structural fixes, Link & Fact Parity verification result (e.g., `Verified 7/7 clickable
-   URI annotations in output PDF; unwrapped google.com/url redirect on LinkedIn`), and any
-   justified linter warnings.
+1. **Audit Summary (max 6 bullets):** Slop Score (Before -> After), detected profile
+   (when `general` is auto-selected, e.g., `Detected profile: general (HR & Admin)`),
+   biggest content and structural fixes, Link & Fact Parity verification result (e.g.,
+   `Verified 7/7 clickable URI annotations in output PDF; unwrapped google.com/url
+   redirect on LinkedIn`), and any justified linter warnings.
 2. **De-Slopped Resume:** Clean Markdown (or formatted HTML/PDF/DOCX/LaTeX using `templates/`),
    saved to a new filename when writing to disk.
 3. **Open Questions (only if needed):** Unreadable/missing profile, social, or project links,

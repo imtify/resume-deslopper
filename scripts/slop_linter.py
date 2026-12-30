@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
 """
-Deterministic AI-Slop, Structure & Link-Integrity Linter for Engineering Resumes (v1.2.2).
+Deterministic AI-Slop, Structure & Link-Integrity Linter for Resumes (v1.3.0).
+Engineering-first by default, with opt-in `--profile general` for non-tech roles.
 Zero external dependencies (Python 3.9+ stdlib only).
 
 Checks linguistic AI slop, structural/formatting tells, AND link/encoding integrity:
 - Banned AI buzzwords & inflated verbs (supports --allow & inline <!-- slop-ignore -->)
+- Non-tech corporate fluff under --profile general ("results-oriented", "team player", etc.)
 - Trailing gerund clauses (", ensuring...", ", enabling...")
 - Rule-of-Three abstract noun chains
 - Bold lead-in bullet spam ("- **Topic:** ...") outside Skills
 - Passive/weak bullet openers ("Responsible for", "Worked on", ...)
-- Outdated/non-engineering sections (Career Objective, Declaration, References, etc.)
+- Outdated sections (Career Objective, Declaration, Hobbies, etc.; References allowed in --profile general)
 - Emoji / decorative icon clutter & stray PDF Private-Use-Area glyphs
 - Raw bare URLs (https://...) in visible text
 - Unlinked anchor labels (GitHub, LinkedIn, Portfolio, Kaggle, LeetCode, etc., or ↗ without a link)
-- Unlinked personal/open-source project entries (warns unless marked Private/NDA)
+- Unlinked personal/open-source project entries (warns in engineering profile unless Private/NDA)
 - Redirect wrappers & tracking URLs (google.com/url?q=, safelinks, bit.ly, utm_*)
 - Leftover template placeholder URLs (example.com, username, #)
 - Skill self-ratings / progress bars (90%, 4/5, stars)
@@ -23,6 +25,7 @@ Checks linguistic AI slop, structural/formatting tells, AND link/encoding integr
 Usage:
     python scripts/slop_linter.py resume.md
     python scripts/slop_linter.py resume.md --strict --json
+    python scripts/slop_linter.py hr_resume.md --profile general --strict
     python scripts/slop_linter.py resume.md --allow deterministic
     python scripts/slop_linter.py resume.pdf --extract-links
     python scripts/slop_linter.py resume.docx --extract-links
@@ -81,9 +84,26 @@ BANNED_WORDS: tuple[str, ...] = (
     "tapestry",
 )
 
+# Additional corporate filler checked ONLY when --profile general is enabled
+GENERAL_FLUFF_PHRASES: tuple[str, ...] = (
+    "results-oriented",
+    "detail-oriented",
+    "hardworking",
+    "hard-working",
+    "self-motivated",
+    "team player",
+    "go-getter",
+    "dynamic professional",
+    "proven track record",
+    "fast-paced environment",
+    "think outside the box",
+    "wear many hats",
+    "go above and beyond",
+)
+
 GERUND_TAIL_RE = re.compile(
     r",\s*(ensuring|enabling|driving|facilitating|resulting in|allowing|"
-    r"fostering|leading to|maximizing|minimizing|delivering|creating)\b",
+    r"fostering|leading to|maximizing|minimizing|delivering|creating|streamlining)\b",
     re.IGNORECASE,
 )
 
@@ -156,7 +176,9 @@ LABELED_VALID_LINK_RE = re.compile(
 SECTION_NAMES_RE = re.compile(
     r"\b(?:summary|profile|experience|work\s+history|employment|projects|"
     r"personal\s+projects|side\s+projects|open\s+source|portfolio|"
-    r"education|certifications|skills|technologies|tech\s+stack|core\s+stack)\b",
+    r"education|certifications|skills|technologies|tech\s+stack|core\s+stack|"
+    r"core\s+competencies|tools(?:\s*(?:&|and)\s*systems)?|key\s+initiatives|"
+    r"achievements|references)\b",
     re.IGNORECASE,
 )
 
@@ -178,6 +200,14 @@ PRIVATE_PROJECT_RE = re.compile(
 
 OUTDATED_SECTION_RE = re.compile(
     r"^(?:career\s+objective|objective|references|declaration|"
+    r"hobbies(?:\s*(?:&|and)\s*interests)?|interests|"
+    r"personal\s+(?:details|information|profile))$",
+    re.IGNORECASE,
+)
+
+# Under --profile general, an explicit References section is allowed for local corporate roles
+GENERAL_OUTDATED_SECTION_RE = re.compile(
+    r"^(?:career\s+objective|objective|declaration|"
     r"hobbies(?:\s*(?:&|and)\s*interests)?|interests|"
     r"personal\s+(?:details|information|profile))$",
     re.IGNORECASE,
@@ -387,7 +417,7 @@ def extract_pdf_links(filepath: Path) -> dict:
 
         def scan_blob(blob: bytes) -> None:
             for match in uri_paren_re.finditer(blob):
-                unescaped = re.sub(rb"\\([()\\])", r"\1", match.group(1))
+                unescaped = re.sub(rb"\\([()\\])", rb"\1", match.group(1))
                 add_link(unescaped.decode("utf-8", errors="replace"))
             for match in uri_hex_re.finditer(blob):
                 hex_clean = re.sub(rb"\s+", b"", match.group(1))
@@ -419,7 +449,6 @@ def extract_pdf_links(filepath: Path) -> dict:
         "links": links,
         "redirect_warnings": redirect_warnings,
     }
-
 
 
 DOCX_MAX_XML_BYTES = 20 * 1024 * 1024  # 20 MB safety cap per XML member
@@ -656,7 +685,12 @@ def _is_projects_section(section_name: str) -> bool:
     )
 
 
-def _flush_entry(entry: EntryState, max_bullets_per_role: int, issues: list[Issue]) -> None:
+def _flush_entry(
+    entry: EntryState,
+    max_bullets_per_role: int,
+    issues: list[Issue],
+    profile: str = "engineering",
+) -> None:
     if entry.bullets > max_bullets_per_role:
         issues.append(
             Issue(
@@ -672,7 +706,8 @@ def _flush_entry(entry: EntryState, max_bullets_per_role: int, issues: list[Issu
             )
         )
     if (
-        entry.is_project_item
+        profile == "engineering"
+        and entry.is_project_item
         and not entry.ignore
         and not entry.has_link
         and not entry.is_private
@@ -700,7 +735,11 @@ def lint_resume(
     max_bullets_per_role: int = 6,
     max_total_words: int = 750,
     allowed_words: set[str] | None = None,
+    profile: str = "engineering",
 ) -> dict:
+    if profile not in ("engineering", "general"):
+        raise ValueError(f"Unsupported profile: {profile!r} (expected 'engineering' or 'general')")
+
     issues: list[Issue] = []
     opening_verbs: Counter[str] = Counter()
     bullet_count = 0
@@ -716,6 +755,19 @@ def lint_resume(
         )
         if active_banned
         else None
+    )
+
+    general_fluff_re = None
+    if profile == "general":
+        active_fluff = tuple(p for p in GENERAL_FLUFF_PHRASES if p not in exempt)
+        if active_fluff:
+            general_fluff_re = re.compile(
+                r"\b(?:" + "|".join(re.escape(p) for p in active_fluff) + r")\b",
+                re.IGNORECASE,
+            )
+
+    outdated_section_re = (
+        GENERAL_OUTDATED_SECTION_RE if profile == "general" else OUTDATED_SECTION_RE
     )
 
     in_header = True
@@ -747,7 +799,7 @@ def lint_resume(
             heading_text = strip_markdown(heading_match.group(2)).strip()
             heading_plain = EMOJI_RE.sub("", heading_text).strip()
 
-            _flush_entry(entry, max_bullets_per_role, issues)
+            _flush_entry(entry, max_bullets_per_role, issues, profile=profile)
 
             if level == 2 or (level == 1 and SECTION_NAMES_RE.search(heading_plain)):
                 in_header = False
@@ -767,13 +819,16 @@ def lint_resume(
                     ignore=ignore_line,
                 )
 
-            if not ignore_line and OUTDATED_SECTION_RE.match(heading_plain):
+            if not ignore_line and outdated_section_re.match(heading_plain):
+                section_label = (
+                    "outdated" if profile == "general" else "outdated/non-engineering"
+                )
                 issues.append(
                     Issue(
                         line=idx,
                         severity="ERROR",
                         rule="outdated-section",
-                        message=f"Remove outdated/non-engineering section: '{heading_plain}'",
+                        message=f"Remove {section_label} section: '{heading_plain}'",
                         points=8,
                         excerpt=clean_line[:90],
                     )
@@ -785,7 +840,7 @@ def lint_resume(
             and BOLD_ENTRY_HEADER_RE.match(raw_no_comment.strip())
         ):
             is_bold_entry_header = True
-            _flush_entry(entry, max_bullets_per_role, issues)
+            _flush_entry(entry, max_bullets_per_role, issues, profile=profile)
             entry = EntryState(
                 title=clean_line[:80],
                 line=idx,
@@ -986,6 +1041,24 @@ def lint_resume(
                         )
                     )
 
+        # Check non-tech corporate filler (active ONLY when --profile general)
+        if general_fluff_re is not None:
+            seen_fluff: set[str] = set()
+            for match in general_fluff_re.finditer(clean_line):
+                phrase = match.group(0).lower()
+                if phrase not in seen_fluff:
+                    seen_fluff.add(phrase)
+                    issues.append(
+                        Issue(
+                            line=idx,
+                            severity="ERROR",
+                            rule="general-fluff",
+                            message=f"Generic corporate filler detected: '{phrase}'",
+                            points=6,
+                            excerpt=clean_line[:90],
+                        )
+                    )
+
         # Check Rule-of-Three abstract chains
         triad = RULE_OF_THREE_RE.search(clean_line)
         if triad:
@@ -1086,7 +1159,7 @@ def lint_resume(
             bullet_em_dashes += 1
 
     # Flush final role/project entry checks
-    _flush_entry(entry, max_bullets_per_role, issues)
+    _flush_entry(entry, max_bullets_per_role, issues, profile=profile)
 
     # Flag bold lead-in colon spam (2+ bullets outside Skills is a classic AI fingerprint)
     if len(bold_leadin_lines) >= 2:
@@ -1176,6 +1249,7 @@ def lint_resume(
         verdict = "AI SLOP DETECTED"
 
     return {
+        "profile": profile,
         "slop_score": slop_score,
         "verdict": verdict,
         "total_words": total_words,
@@ -1187,7 +1261,9 @@ def lint_resume(
 
 
 def print_human_report(report: dict, filepath: Path) -> None:
-    print(f"\nResume De-Slopper Report - {filepath.name}")
+    profile = report.get("profile", "engineering")
+    suffix = f" [profile: {profile}]" if profile != "engineering" else ""
+    print(f"\nResume De-Slopper Report - {filepath.name}{suffix}")
     print("=" * 60)
     print(f"Slop Score : {report['slop_score']}/100  [{report['verdict']}]")
     print(
@@ -1228,7 +1304,6 @@ def print_pdf_links_report(result: dict) -> None:
                 print(f"         -> Clean URL: {w['suggested']}")
 
 
-
 def print_docx_links_report(result: dict) -> None:
     print(f"\nDOCX Hyperlink Inventory - {result['file']} ({result['method']})")
     print("=" * 60)
@@ -1267,6 +1342,13 @@ def main() -> int:
     )
     parser.add_argument("file", type=Path, help="Path to resume (.md, .txt, .pdf, or .docx)")
     parser.add_argument(
+        "--profile",
+        choices=("engineering", "general"),
+        default="engineering",
+        help="Linting profile: 'engineering' (default) or 'general' for non-tech roles "
+        "(HR, Admin, Accounts, Finance, Marketing, Sales, Operations)",
+    )
+    parser.add_argument(
         "--extract-links",
         action="store_true",
         help="Extract clickable hyperlinks from a PDF or DOCX file instead of linting text",
@@ -1295,7 +1377,7 @@ def main() -> int:
         "--allow",
         type=str,
         default="",
-        help="Comma-separated words to exempt from the banned list (e.g. deterministic,robust)",
+        help="Comma-separated words or phrases to exempt from banned/fluff lists (e.g. deterministic,robust)",
     )
     parser.add_argument(
         "--strict",
@@ -1336,6 +1418,7 @@ def main() -> int:
         max_bullets_per_role=args.max_bullets_per_role,
         max_total_words=args.max_total_words,
         allowed_words=allowed,
+        profile=args.profile,
     )
 
     if args.json:
