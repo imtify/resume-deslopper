@@ -80,26 +80,26 @@ npx skills add imtify/resume-deslopper
 
 ```powershell
 # Claude Code
-git clone [https://github.com/imtify/resume-deslopper.git](https://github.com/imtify/resume-deslopper.git) "$HOME\.claude\skills\resume-deslopper"
+git clone https://github.com/imtify/resume-deslopper.git "$HOME\.claude\skills\resume-deslopper"
 
 # OpenCode / Cursor
-git clone [https://github.com/imtify/resume-deslopper.git](https://github.com/imtify/resume-deslopper.git) "$HOME\.agents\skills\resume-deslopper"
+git clone https://github.com/imtify/resume-deslopper.git "$HOME\.agents\skills\resume-deslopper"
 
 # Antigravity IDE
-git clone [https://github.com/imtify/resume-deslopper.git](https://github.com/imtify/resume-deslopper.git) "$HOME\.gemini\config\skills\resume-deslopper"
+git clone https://github.com/imtify/resume-deslopper.git "$HOME\.gemini\config\skills\resume-deslopper"
 ```
 
 **macOS / Linux:**
 
 ```bash
 # Claude Code
-git clone [https://github.com/imtify/resume-deslopper.git](https://github.com/imtify/resume-deslopper.git) ~/.claude/skills/resume-deslopper
+git clone https://github.com/imtify/resume-deslopper.git ~/.claude/skills/resume-deslopper
 
 # OpenCode / Cursor
-git clone [https://github.com/imtify/resume-deslopper.git](https://github.com/imtify/resume-deslopper.git) ~/.agents/skills/resume-deslopper
+git clone https://github.com/imtify/resume-deslopper.git ~/.agents/skills/resume-deslopper
 
 # Antigravity IDE
-git clone [https://github.com/imtify/resume-deslopper.git](https://github.com/imtify/resume-deslopper.git) ~/.gemini/config/skills/resume-deslopper
+git clone https://github.com/imtify/resume-deslopper.git ~/.gemini/config/skills/resume-deslopper
 ```
 
 ### Option 3: Standalone Linter Only (No AI Agent Required)
@@ -107,7 +107,7 @@ git clone [https://github.com/imtify/resume-deslopper.git](https://github.com/im
 Requires Python 3.9+ with zero external packages:
 
 ```bash
-git clone [https://github.com/imtify/resume-deslopper.git](https://github.com/imtify/resume-deslopper.git)
+git clone https://github.com/imtify/resume-deslopper.git
 cd resume-deslopper
 python scripts/slop_linter.py sample_resume.md --strict
 ```
@@ -173,7 +173,7 @@ Checked    : 137 words | 9 bullets | 22 errors | 3 warnings
 ------------------------------------------------------------
 [ERROR] Line   3 | emoji-usage        | Emoji or decorative icon detected (breaks ATS & looks templated)
 [ERROR] Line   3 | placeholder-link   | Template placeholder or empty link detected: 'example.com'
-[WARN ] Line   3 | raw-url            | Raw URL in visible text ('[https://github.com/alexrahman](https://github.com/alexrahman)'): use anchor text or short handle
+[WARN ] Line   3 | raw-url            | Raw URL in visible text ('https://github.com/alexrahman'): use anchor text or short handle
 [ERROR] Line   5 | outdated-section   | Remove outdated/non-engineering section: 'Career Objective'
 [WARN ] Line   9 | skill-rating-slop  | Subjective skill rating/bar detected: '90%'
 [ERROR] Line  14 | banned-word        | AI cliché detected: 'spearheaded'
